@@ -12,7 +12,31 @@
 button[data-action="setup"] {
   display: none !important;
 }
-</style></head><body><div id="app"><div class="loading"><h1>Group Operations Hub</h1><p>Inapakia…</p></div></div><dialog id="modal" class="modal"><div id="modal-body"></div></dialog><div class="toast" id="toast" role="status" aria-live="polite" hidden></div><noscript>Washa JavaScript ili kutumia mfumo.</noscript>
+
+
+/* SIDEBAR SCROLL FIX */
+.sidebar {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.sidebar nav {
+  flex: 0 0 auto;
+}
+
+.sidebar .sidefoot {
+  flex-shrink: 0;
+}
+
+</style>
+</head>
+  <body>
+    <div id="app"><div class="loading"><h1>Group Operations Hub</h1><p>Inapakia…</p></div></div><dialog id="modal" class="modal"><div id="modal-body"></div></dialog><div class="toast" id="toast" role="status" aria-live="polite" hidden></div><noscript>Washa JavaScript ili kutumia mfumo.</noscript>
 <script id="supabase-setup" type="text/plain">-- GROUP HUB / SUPABASE SETUP v1
 -- Run the full script once in Supabase SQL Editor. It does not change existing business tables.
 begin;
