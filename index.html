@@ -4812,5 +4812,327 @@ document.addEventListener('submit', async event => {
 }, true);
 
 /* MWISHO WA LEONIX CODE YA 12 */
+
+
+/* ==========================================
+   LEONIX PROJECTS MANAGEMENT
+   ADDITION ONLY — STEP 2A
+========================================== */
+
+let lxpProjects = [];
+let lxpLoading = false;
+
+const lxpAllowed = () => !!me?.active && (
+  ['director', 'gm'].includes(me.role) ||
+  (
+    me.company === 'leonix' &&
+    ['manager', 'lead'].includes(me.role)
+  )
+);
+
+const lxpCanOperate = () => !!me?.active &&
+  me.company === 'leonix' &&
+  ['manager', 'lead'].includes(me.role);
+
+const lxpMoney = value =>
+  new Intl.NumberFormat('en-TZ', {
+    style: 'currency',
+    currency: 'TZS',
+    maximumFractionDigits: 0
+  }).format(Number(value || 0));
+
+const lxpStatus = {
+  draft: 'Draft',
+  active: 'Active',
+  procurement: 'Procurement',
+  processing: 'Processing',
+  ready_for_delivery: 'Ready for delivery',
+  delivered: 'Delivered',
+  reconciliation: 'Reconciliation',
+  completed: 'Completed',
+  cancelled: 'Cancelled'
+};
+
+const lxpType = {
+  commodity_trade: 'Commodity Trading',
+  general_supply: 'General Supply',
+  processing: 'Processing',
+  distribution: 'Distribution',
+  other: 'Other'
+};
+
+async function lxpFetch() {
+  if (!lxpAllowed() || lxpLoading || !sb) return;
+
+  lxpLoading = true;
+
+  try {
+    const { data, error } = await sb
+      .from('hub_leonix_projects')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    lxpProjects = data || [];
+
+    if (page === 'leonix-projects') {
+      lxpShow();
+    }
+
+  } catch (error) {
+    toast(errorText(error));
+  } finally {
+    lxpLoading = false;
+  }
+}
+
+function lxpInstallMenu() {
+  if (!lxpAllowed()) return;
+
+  const nav = $('#sidebar nav');
+
+  if (!nav || nav.querySelector('[data-page="leonix-projects"]')) {
+    return;
+  }
+
+  const button = document.createElement('button');
+
+  button.dataset.action = 'nav';
+  button.dataset.page = 'leonix-projects';
+  button.innerHTML = `
+    <span class="navicon">▣</span>
+    LEONIX Projects
+  `;
+
+  nav.appendChild(button);
+}
+
+function lxpShow() {
+  if (!lxpAllowed()) return;
+
+  const heading = $('.pagehead h1');
+  const description = $('.pagehead p');
+  const buttons = $('.pagehead .headbuttons');
+  const filters = $('.filterbar');
+
+  if (heading) heading.textContent = 'LEONIX Projects Management';
+
+  if (description) {
+    description.textContent =
+      'Simamia commodity trading, supply projects, procurement na profitability.';
+  }
+
+  if (filters) filters.hidden = true;
+
+  if (buttons) {
+    buttons.innerHTML = `
+      <button class="outline"
+        data-lxp-action="refresh">
+        ↻ Refresh
+      </button>
+
+      ${lxpCanOperate() ? `
+        <button data-lxp-action="new">
+          ＋ New Project
+        </button>
+      ` : ''}
+    `;
+  }
+
+  const total = lxpProjects.length;
+
+  const active = lxpProjects.filter(p =>
+    !['completed', 'cancelled'].includes(p.status)
+  ).length;
+
+  const completed = lxpProjects.filter(p =>
+    p.status === 'completed'
+  ).length;
+
+  const cancelled = lxpProjects.filter(p =>
+    p.status === 'cancelled'
+  ).length;
+
+  $('#pagebody').innerHTML = `
+    <section class="stats">
+
+      <div class="stat stat0">
+        <div class="stat-top">Total Projects</div>
+        <strong>${total}</strong>
+        <small>All registered projects</small>
+      </div>
+
+      <div class="stat stat1">
+        <div class="stat-top">Active Projects</div>
+        <strong>${active}</strong>
+        <small>Projects in progress</small>
+      </div>
+
+      <div class="stat stat2">
+        <div class="stat-top">Completed</div>
+        <strong>${completed}</strong>
+        <small>Successfully completed</small>
+      </div>
+
+      <div class="stat stat3">
+        <div class="stat-top">Cancelled</div>
+        <strong>${cancelled}</strong>
+        <small>Cancelled projects</small>
+      </div>
+
+    </section>
+
+    <section class="panel" style="margin-top:24px">
+
+      <div class="panelhead">
+        <div>
+          <h2>Projects Register</h2>
+          <p class="muted">
+            All LEONIX trading and supply projects
+          </p>
+        </div>
+
+        <span class="tiny">${total} PROJECTS</span>
+      </div>
+
+      ${total ? `
+        <div class="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th>PROJECT CODE</th>
+                <th>PROJECT NAME</th>
+                <th>CLIENT</th>
+                <th>PROJECT TYPE</th>
+                <th>BUSINESS MODEL</th>
+                <th>STATUS</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              ${lxpProjects.map(p => `
+                <tr>
+                  <td>
+                    <b>${esc(p.project_code)}</b>
+                  </td>
+
+                  <td>
+                    ${esc(p.project_name)}
+                  </td>
+
+                  <td>
+                    ${esc(p.client_name || '—')}
+                  </td>
+
+                  <td>
+                    ${esc(lxpType[p.project_type] || p.project_type)}
+                  </td>
+
+                  <td>
+                    ${p.business_model === 'order_first'
+                      ? 'Order First'
+                      : 'Stock First'}
+                  </td>
+
+                  <td>
+                    ${esc(lxpStatus[p.status] || p.status)}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : `
+        <div class="empty">
+          <div>▣</div>
+          <h3>No Projects Yet</h3>
+          <p>
+            Your LEONIX projects will appear here
+            once you register the first project.
+          </p>
+
+          ${lxpCanOperate() ? `
+            <button data-lxp-action="new">
+              ＋ Create First Project
+            </button>
+          ` : ''}
+        </div>
+      `}
+
+    </section>
+  `;
+}
+
+/* Connect to the existing render without replacing it. */
+
+const lxpOriginalRender = render;
+
+render = function() {
+  lxpOriginalRender();
+
+  lxpInstallMenu();
+
+  if (page === 'leonix-projects') {
+    lxpShow();
+  }
+};
+
+/* Connect to the existing loading process. */
+
+const lxpOriginalLoad = load;
+
+load = async function(...args) {
+  await lxpOriginalLoad(...args);
+
+  if (lxpAllowed() && page === 'leonix-projects') {
+    await lxpFetch();
+  }
+};
+
+/* LEONIX Projects navigation and actions. */
+
+document.addEventListener('click', async event => {
+
+  const nav = event.target.closest(
+    '[data-action="nav"][data-page="leonix-projects"]'
+  );
+
+  const action = event.target.closest('[data-lxp-action]');
+
+  if (!nav && !action) return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  if (!lxpAllowed() || busy) return;
+
+  if (nav) {
+    page = 'leonix-projects';
+
+    $('#sidebar')?.classList.remove('open');
+    document.body.classList.remove('menuopen');
+
+    await lxpFetch();
+
+    lxpShow();
+    return;
+  }
+
+  if (action.dataset.lxpAction === 'refresh') {
+    await lxpFetch();
+    return;
+  }
+
+  if (action.dataset.lxpAction === 'new') {
+    toast('Project creation will be added in Step 2B.');
+  }
+
+}, true);
+
+/* ==========================================
+   END LEONIX PROJECTS STEP 2A
+========================================== */
+
   const initial=config();connect(SUPABASE_URL||initial.url,SUPABASE_ANON_KEY||initial.key);
 </script></body></html>
