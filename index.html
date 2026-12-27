@@ -6255,8 +6255,7 @@ document.addEventListener('submit', async event => {
     quantity,
     unit: values.unit.trim(),
     unit_cost: unitCost,
-    total_cost: quantity * unitCost,
-    reference_number: values.reference_number.trim(),
+reference_number: values.reference_number.trim(),
     notes: (values.notes || '').trim(),
     created_by: actor
   };
