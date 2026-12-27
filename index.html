@@ -3741,20 +3741,18 @@ async function lxViewTender(id) {
     </div>
   `);
 
-  function currentSlot() {
-    const slot = $('#lx-detail-content');
+function currentSlot() {
+  const slot = $('#lxp-detail-content');
 
-    if (
-      token !== lxDetailToken ||
-      actor !== lxActorKey() ||
-      client !== sb ||
-      !lxAllowed() ||
-      !$('#modal').open ||
-      slot?.dataset.token !== String(token)
-    ) return null;
+  if (
+    token !== lxpDetailToken ||
+    client !== sb ||
+    actor !== me?.id ||
+    !lxpAllowed()
+  ) return null;
 
-    return slot;
-  }
+  return slot;
+}
 
   try {
     const results = await Promise.all([
