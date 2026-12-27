@@ -5088,6 +5088,377 @@ function lxpShow() {
   `;
 }
 
+  
+/* ==========================================
+   LEONIX PROJECT CREATION — STEP 2C
+========================================== */
+
+function lxpItemRow() {
+  return `
+    <div data-lxp-item
+      style="border:1px solid #e3eae5;border-radius:10px;
+             padding:16px;margin:14px 0">
+
+      <div style="display:flex;justify-content:space-between;
+                  align-items:center;margin-bottom:15px">
+        <b>Product / Item</b>
+        <button type="button" class="outline"
+          data-lxp-action="remove-item">
+          Remove
+        </button>
+      </div>
+
+      <label>
+        Product Name
+        <input name="item_name" required maxlength="200"
+          placeholder="e.g. Cement, Rice, Steel">
+      </label>
+
+      <div class="formrow">
+        <label>
+          Category
+          <input name="category" maxlength="100"
+            placeholder="e.g. Construction">
+        </label>
+
+        <label>
+          Unit
+          <input name="unit" required maxlength="40"
+            placeholder="Bags, kg, tonnes, pcs">
+        </label>
+      </div>
+
+      <label>
+        Specifications
+        <textarea name="specification" rows="2"
+          maxlength="2000"
+          placeholder="Product specifications and quality"></textarea>
+      </label>
+
+      <div class="formrow">
+        <label>
+          Quantity
+          <input name="quantity" type="number"
+            min="0.001" step="0.001" required
+            placeholder="0">
+        </label>
+
+        <label>
+          Estimated Purchase Cost / Unit
+          <input name="estimated_unit_cost" type="number"
+            min="0" step="0.01" value="0">
+        </label>
+      </div>
+
+      <label>
+        Target Selling Price / Unit
+        <input name="target_unit_price" type="number"
+          min="0" step="0.01" value="0">
+      </label>
+    </div>
+  `;
+}
+
+function lxpProjectForm() {
+  if (!lxpCanOperate()) {
+    toast('Huna ruhusa ya kuanzisha project.');
+    return;
+  }
+
+  dialog(`
+    <div class="modalhead">
+      <div>
+        <span class="eyebrow">LEONIX PROJECT MANAGEMENT</span>
+        <h2>Create New Project</h2>
+        <p class="muted">Register a new trading or supply project.</p>
+      </div>
+      <button class="iconbtn" type="button"
+        data-lxp-action="close">✕</button>
+    </div>
+
+    <form id="lxp-project-form">
+
+      <h3>1. Project Information</h3>
+
+      <label>
+        Project Name
+        <input name="project_name" required maxlength="200"
+          placeholder="e.g. Supply of Construction Materials">
+      </label>
+
+      <label>
+        Project Description
+        <textarea name="description" rows="3"
+          maxlength="5000"
+          placeholder="Describe the project..."></textarea>
+      </label>
+
+      <div class="formrow">
+        <label>
+          Project Type
+          <select name="project_type" required>
+            <option value="commodity_trade">Commodity Trading</option>
+            <option value="general_supply">General Supply</option>
+            <option value="processing">Processing</option>
+            <option value="distribution">Distribution</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+
+        <label>
+          Business Model
+          <select name="business_model" required>
+            <option value="order_first">
+              Order First — Procure after customer order
+            </option>
+            <option value="stock_first">
+              Stock First — Buy stock before finding buyer
+            </option>
+          </select>
+        </label>
+      </div>
+
+      <h3 style="margin-top:25px">2. Client Information</h3>
+
+      <label>
+        Client / Customer Name
+        <input name="client_name" maxlength="200"
+          placeholder="Customer or company name">
+      </label>
+
+      <div class="formrow">
+        <label>
+          Contact Number
+          <input name="client_contact" maxlength="60">
+        </label>
+
+        <label>
+          Email
+          <input name="client_email" type="email" maxlength="200">
+        </label>
+      </div>
+
+      <label>
+        Client Location
+        <input name="client_location" maxlength="200"
+          placeholder="City / Region / Country">
+      </label>
+
+      <h3 style="margin-top:25px">3. Project Timeline</h3>
+
+      <div class="formrow">
+        <label>
+          Start Date
+          <input name="start_date" type="date">
+        </label>
+
+        <label>
+          Expected Completion
+          <input name="expected_end_date" type="date">
+        </label>
+      </div>
+
+      <div class="formrow">
+        <label>
+          Project Currency
+          <select name="currency">
+            <option value="TZS">TZS</option>
+            <option value="USD">USD</option>
+          </select>
+        </label>
+
+        <label>
+          Initial Status
+          <select name="status">
+            <option value="draft">Draft</option>
+            <option value="active">Active</option>
+          </select>
+        </label>
+      </div>
+
+      <h3 style="margin-top:28px">4. Project Products / Items</h3>
+
+      <p class="muted">
+        Add all products involved in this project.
+        You can register multiple products.
+      </p>
+
+      <div id="lxp-items-container">
+        ${lxpItemRow()}
+      </div>
+
+      <button type="button" class="outline"
+        data-lxp-action="add-item">
+        ＋ Add Another Product
+      </button>
+
+      <h3 style="margin-top:25px">5. Additional Notes</h3>
+
+      <label>
+        Notes
+        <textarea name="notes" rows="3"
+          maxlength="5000"
+          placeholder="Additional project information..."></textarea>
+      </label>
+
+      <div class="modalactions">
+        <button type="button" class="outline"
+          data-lxp-action="close">
+          Cancel
+        </button>
+
+        <button type="submit">
+          Save Project
+        </button>
+      </div>
+
+    </form>
+  `);
+}
+
+/* SAVE PROJECT AND ITS PRODUCTS */
+
+document.addEventListener('submit', async event => {
+  const form = event.target;
+
+  if (form.id !== 'lxp-project-form') return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  if (busy || !lxpCanOperate() || !sb) return;
+  if (!form.reportValidity()) return;
+
+  const values = Object.fromEntries(new FormData(form));
+
+  const itemRows = Array.from(
+    form.querySelectorAll('[data-lxp-item]')
+  );
+
+  if (!itemRows.length) {
+    toast('Add at least one product.');
+    return;
+  }
+
+  if (itemRows.length > 100) {
+    toast('Maximum is 100 products per project.');
+    return;
+  }
+
+  const items = itemRows.map(row => {
+    const get = name =>
+      row.querySelector(`[name="${name}"]`).value.trim();
+
+    return {
+      item_name: get('item_name'),
+      category: get('category'),
+      unit: get('unit'),
+      specification: get('specification'),
+      quantity: Number(get('quantity')),
+      estimated_unit_cost: Number(get('estimated_unit_cost') || 0),
+      target_unit_price: Number(get('target_unit_price') || 0)
+    };
+  });
+
+  if (items.some(item =>
+    !item.item_name ||
+    !item.unit ||
+    !Number.isFinite(item.quantity) ||
+    item.quantity <= 0 ||
+    !Number.isFinite(item.estimated_unit_cost) ||
+    item.estimated_unit_cost < 0 ||
+    !Number.isFinite(item.target_unit_price) ||
+    item.target_unit_price < 0
+  )) {
+    toast('Check product names, quantities and prices.');
+    return;
+  }
+
+  const start = values.start_date || null;
+  const end = values.expected_end_date || null;
+
+  if (start && end && end < start) {
+    toast('Completion date cannot be before start date.');
+    return;
+  }
+
+  const project = {
+    project_name: values.project_name.trim(),
+    description: values.description.trim(),
+    project_type: values.project_type,
+    business_model: values.business_model,
+    client_name: values.client_name.trim(),
+    client_contact: values.client_contact.trim(),
+    client_email: values.client_email.trim(),
+    client_location: values.client_location.trim(),
+    start_date: start,
+    expected_end_date: end,
+    currency: values.currency,
+    status: values.status,
+    notes: values.notes.trim(),
+    created_by: me.id
+  };
+
+  const buttons = form.querySelectorAll('button');
+  busy = true;
+  buttons.forEach(button => button.disabled = true);
+
+  let createdProject = null;
+
+  try {
+    const { data, error } = await sb
+      .from('hub_leonix_projects')
+      .insert(project)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    createdProject = data;
+
+    const productRecords = items.map(item => ({
+      ...item,
+      target_quantity: item.quantity,
+      project_id: createdProject.id
+    }));
+
+    const { error: itemError } = await sb
+      .from('hub_leonix_project_items')
+      .insert(productRecords);
+
+    if (itemError) throw itemError;
+
+    closeDialog();
+
+    await lxpFetch();
+
+    toast('LEONIX Project created successfully.');
+
+  } catch (error) {
+    if (createdProject?.id) {
+      const { error: rollbackError } = await sb
+        .from('hub_leonix_projects')
+        .delete()
+        .eq('id', createdProject.id);
+
+      if (rollbackError) {
+        console.error('Project rollback failed:', rollbackError);
+      }
+    }
+
+    toast(errorText(error));
+
+  } finally {
+    busy = false;
+    buttons.forEach(button => button.disabled = false);
+  }
+}, true);
+
+/* ==========================================
+   END LEONIX PROJECT CREATION
+========================================== */
+
+
 /* Connect to the existing render without replacing it. */
 
 const lxpOriginalRender = render;
@@ -5143,14 +5514,40 @@ document.addEventListener('click', async event => {
     return;
   }
 
-  if (action.dataset.lxpAction === 'refresh') {
-    await lxpFetch();
+ if (action.dataset.lxpAction === 'refresh') {
+  await lxpFetch();
+  return;
+}
+
+if (action.dataset.lxpAction === 'new') {
+  lxpProjectForm();
+  return;
+}
+
+if (action.dataset.lxpAction === 'add-item') {
+  $('#lxp-items-container')?.insertAdjacentHTML(
+    'beforeend',
+    lxpItemRow()
+  );
+  return;
+}
+
+if (action.dataset.lxpAction === 'remove-item') {
+  const rows = document.querySelectorAll('[data-lxp-item]');
+
+  if (rows.length <= 1) {
+    toast('Project lazima iwe na angalau bidhaa moja.');
     return;
   }
 
-  if (action.dataset.lxpAction === 'new') {
-    toast('Project creation will be added in Step 2B.');
-  }
+  action.closest('[data-lxp-item]')?.remove();
+  return;
+}
+
+if (action.dataset.lxpAction === 'close') {
+  closeDialog();
+  return;
+}
 
 }, true);
 
