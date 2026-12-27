@@ -2730,6 +2730,50 @@ function mfPrintGrowthReport() {
             -webkit-print-color-adjust: exact;
           }
         }
+
+        /* LEONIX PROJECT WORKSPACE TABS */
+
+.lxp-tabs {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #e6ebe7;
+  margin: 25px 0 22px;
+  padding-bottom: 10px;
+}
+
+.lxp-tab {
+  background: transparent;
+  color: #819087;
+  border: 1px solid transparent;
+  padding: 10px 14px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+
+.lxp-tab:hover {
+  background: #f3f7f4;
+  color: #245e4b;
+}
+
+.lxp-tab.active {
+  background: #eaf2ee;
+  color: #245e4b;
+  border-color: #dce9df;
+  font-weight: 700;
+}
+
+.lxp-tab-content {
+  min-height: 300px;
+}
+
+.lxp-section {
+  background: #fff;
+  border: 1px solid #e5eae7;
+  border-radius: 10px;
+  padding: 22px;
+  margin-bottom: 18px;
+}
       </style>
     </head>
 
@@ -5734,6 +5778,30 @@ async function lxpViewProject(id) {
         <span class="badge">${safe(lxpType[project.project_type])}</span>
       </div>
 
+      <div class="lxp-tabs">
+        <button type="button" class="lxp-tab active"
+          data-lxp-tab="overview">Overview</button>
+
+        <button type="button" class="lxp-tab"
+          data-lxp-tab="procurement">Products & Procurement</button>
+
+        <button type="button" class="lxp-tab"
+          data-lxp-tab="expenses">Expenses</button>
+
+        <button type="button" class="lxp-tab"
+          data-lxp-tab="payments">Invoices & Payments</button>
+
+        <button type="button" class="lxp-tab"
+          data-lxp-tab="deliveries">Deliveries</button>
+
+        <button type="button" class="lxp-tab"
+          data-lxp-tab="documents">Documents</button>
+
+        <button type="button" class="lxp-tab"
+          data-lxp-tab="activity">Activity</button>
+      </div>
+
+      <div class="lxp-tab-content" data-lxp-panel="overview">
       <p class="description">${safe(project.description || '')}</p>
 
       <h3 style="margin-top:25px">Project Overview</h3>
@@ -5885,9 +5953,52 @@ async function lxpViewProject(id) {
         `).join('') || '<p class="muted">No activity recorded yet.</p>'}
       </div>
 
-      <p class="muted" style="margin-top:20px">
+            <p class="muted" style="margin-top:20px">
         Notes: ${safe(project.notes || 'No additional notes')}
       </p>
+      </div>
+
+      <div class="lxp-tab-content" data-lxp-panel="procurement" hidden>
+        <div class="lxp-section">
+          <h3>Products & Procurement</h3>
+          <p class="muted">Product procurement management will be added here.</p>
+        </div>
+      </div>
+
+      <div class="lxp-tab-content" data-lxp-panel="expenses" hidden>
+        <div class="lxp-section">
+          <h3>Project Expenses</h3>
+          <p class="muted">Project expense management will be added here.</p>
+        </div>
+      </div>
+
+      <div class="lxp-tab-content" data-lxp-panel="payments" hidden>
+        <div class="lxp-section">
+          <h3>Invoices & Payments</h3>
+          <p class="muted">Invoice and payment management will be added here.</p>
+        </div>
+      </div>
+
+      <div class="lxp-tab-content" data-lxp-panel="deliveries" hidden>
+        <div class="lxp-section">
+          <h3>Deliveries</h3>
+          <p class="muted">Delivery tracking will be added here.</p>
+        </div>
+      </div>
+
+      <div class="lxp-tab-content" data-lxp-panel="documents" hidden>
+        <div class="lxp-section">
+          <h3>Project Documents</h3>
+          <p class="muted">Document management will be added here.</p>
+        </div>
+      </div>
+
+      <div class="lxp-tab-content" data-lxp-panel="activity" hidden>
+        <div class="lxp-section">
+          <h3>Project Activity</h3>
+          <p class="muted">Project activity history will be displayed here.</p>
+        </div>
+      </div>
     `;
 
   } catch (error) {
@@ -5903,6 +6014,28 @@ async function lxpViewProject(id) {
 }
 
 /* OPEN PROJECT DETAILS */
+/* LEONIX PROJECT TAB NAVIGATION */
+
+document.addEventListener('click', event => {
+  const tab = event.target.closest('[data-lxp-tab]');
+  if (!tab) return;
+
+  const workspace = tab.closest('#lxp-detail-content');
+  if (!workspace) return;
+
+  const selected = tab.dataset.lxpTab;
+
+  workspace.querySelectorAll('[data-lxp-tab]').forEach(button => {
+    button.classList.toggle(
+      'active',
+      button.dataset.lxpTab === selected
+    );
+  });
+
+  workspace.querySelectorAll('[data-lxp-panel]').forEach(panel => {
+    panel.hidden = panel.dataset.lxpPanel !== selected;
+  });
+});
 
 document.addEventListener('click', async event => {
   const row = event.target.closest('[data-lxp-project]');
