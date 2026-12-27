@@ -5035,8 +5035,9 @@ function lxpShow() {
             </thead>
 
             <tbody>
-              ${lxpProjects.map(p => `
-                <tr>
+${lxpProjects.map(p => `
+  <tr data-lxp-project="${esc(p.id)}"
+      style="cursor:pointer">
                   <td>
                     <b>${esc(p.project_code)}</b>
                   </td>
@@ -5555,5 +5556,347 @@ if (action.dataset.lxpAction === 'close') {
    END LEONIX PROJECTS STEP 2A
 ========================================== */
 
+/* ==========================================
+   LEONIX PROJECT DETAILS — STEP 2D
+========================================== */
+
+let lxpDetailToken = 0;
+
+async function lxpViewProject(id) {
+  if (!sb || !lxpAllowed()) return;
+
+  const token = ++lxpDetailToken;
+  const client = sb;
+  const actor = me.id;
+
+  dialog(`
+    <div class="modalhead">
+      <div>
+        <span class="eyebrow">LEONIX / PROJECT WORKSPACE</span>
+        <h2>Project Details</h2>
+      </div>
+      <button class="iconbtn" type="button"
+        data-action="close">✕</button>
+    </div>
+
+    <div class="detailbody" id="lxp-detail-content">
+      <p>Loading project information...</p>
+    </div>
+  `);
+
+  function currentSlot() {
+    const slot = $('#lxp-detail-content');
+
+    if (
+      token !== lxpDetailToken ||
+      client !== sb ||
+      actor !== me?.id ||
+      !lxpAllowed() ||
+      !$('#modal').open
+    ) return null;
+
+    return slot;
+  }
+
+  try {
+    const results = await Promise.all([
+      client.from('hub_leonix_projects')
+        .select('*').eq('id', id).single(),
+
+      client.from('hub_leonix_project_items')
+        .select('*').eq('project_id', id),
+
+      client.from('hub_leonix_project_purchases')
+        .select('*').eq('project_id', id),
+
+      client.from('hub_leonix_project_expenses')
+        .select('*').eq('project_id', id),
+
+      client.from('hub_leonix_project_invoices')
+        .select('*').eq('project_id', id),
+
+      client.from('hub_leonix_project_payments')
+        .select('*').eq('project_id', id),
+
+      client.from('hub_leonix_project_deliveries')
+        .select('*').eq('project_id', id),
+
+      client.from('hub_leonix_project_events')
+        .select('*').eq('project_id', id)
+        .order('created_at', { ascending: false })
+        .limit(30)
+    ]);
+
+    const slot = currentSlot();
+    if (!slot) return;
+
+    for (const result of results) {
+      if (result.error) throw result.error;
+    }
+
+    const project = results[0].data;
+    const items = results[1].data || [];
+    const purchases = results[2].data || [];
+    const expenses = results[3].data || [];
+    const invoices = results[4].data || [];
+    const payments = results[5].data || [];
+    const deliveries = results[6].data || [];
+    const events = results[7].data || [];
+
+    const currency = project.currency || 'TZS';
+
+    const money = value => new Intl.NumberFormat('en-TZ', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 2
+    }).format(Number(value || 0));
+
+    const estimatedCost = items.reduce(
+      (sum, item) => sum +
+        Number(item.quantity) *
+        Number(item.estimated_unit_cost || 0), 0
+    );
+
+    const targetRevenue = items.reduce(
+      (sum, item) => sum +
+        Number(item.quantity) *
+        Number(item.target_unit_price || 0), 0
+    );
+
+    const purchaseCost = purchases.reduce(
+      (sum, item) => sum + Number(item.total_cost || 0), 0
+    );
+
+    const expenseTotal = expenses.reduce(
+      (sum, item) => sum + Number(item.amount || 0), 0
+    );
+
+    const invoiced = invoices
+      .filter(i => i.status !== 'void')
+      .reduce((sum, i) => sum + Number(i.total_amount || 0), 0);
+
+    const received = payments
+      .filter(p => p.payment_type === 'customer_receipt')
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+    const supplierPaid = payments
+      .filter(p => p.payment_type === 'supplier_payment')
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+    const expensePaid = payments
+      .filter(p => p.payment_type === 'expense_payment')
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+    const actualCost = purchaseCost + expenseTotal;
+    const projectProfit = invoiced - actualCost;
+    const customerBalance = invoiced - received;
+    const supplierBalance = purchaseCost - supplierPaid;
+    const expenseBalance = expenseTotal - expensePaid;
+
+    const safe = value => esc(String(value ?? '—'));
+
+    slot.innerHTML = `
+      <div style="display:flex;justify-content:space-between;
+                  align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <span class="rolepill">
+            ${safe(lxpStatus[project.status] || project.status)}
+          </span>
+          <h2 style="margin-top:12px;font-size:22px">
+            ${safe(project.project_name)}
+          </h2>
+          <p class="muted">${safe(project.project_code)}</p>
+        </div>
+        <span class="badge">${safe(lxpType[project.project_type])}</span>
+      </div>
+
+      <p class="description">${safe(project.description || '')}</p>
+
+      <h3 style="margin-top:25px">Project Overview</h3>
+
+      <dl>
+        <div><dt>Client</dt>
+          <dd>${safe(project.client_name)}</dd></div>
+        <div><dt>Contact</dt>
+          <dd>${safe(project.client_contact)}</dd></div>
+        <div><dt>Email</dt>
+          <dd>${safe(project.client_email)}</dd></div>
+        <div><dt>Location</dt>
+          <dd>${safe(project.client_location)}</dd></div>
+        <div><dt>Business Model</dt>
+          <dd>${project.business_model === 'order_first'
+            ? 'Order First' : 'Stock First'}</dd></div>
+        <div><dt>Currency</dt>
+          <dd>${safe(currency)}</dd></div>
+        <div><dt>Start Date</dt>
+          <dd>${safe(project.start_date)}</dd></div>
+        <div><dt>Expected Completion</dt>
+          <dd>${safe(project.expected_end_date)}</dd></div>
+      </dl>
+
+      <h3>Financial Overview</h3>
+
+      <div class="stats" style="grid-template-columns:repeat(2,1fr);
+                                margin-top:15px">
+
+        <div class="stat">
+          <div class="stat-top">Estimated Cost</div>
+          <strong style="font-size:19px">
+            ${money(estimatedCost)}
+          </strong>
+        </div>
+
+        <div class="stat">
+          <div class="stat-top">Target Revenue</div>
+          <strong style="font-size:19px">
+            ${money(targetRevenue)}
+          </strong>
+        </div>
+
+        <div class="stat">
+          <div class="stat-top">Actual Project Cost</div>
+          <strong style="font-size:19px">
+            ${money(actualCost)}
+          </strong>
+        </div>
+
+        <div class="stat">
+          <div class="stat-top">Invoiced Revenue</div>
+          <strong style="font-size:19px">
+            ${money(invoiced)}
+          </strong>
+        </div>
+
+        <div class="stat">
+          <div class="stat-top">Customer Receipts</div>
+          <strong style="font-size:19px">
+            ${money(received)}
+          </strong>
+        </div>
+
+        <div class="stat">
+          <div class="stat-top">Project Profit / Loss</div>
+          <strong style="font-size:19px;color:${projectProfit >= 0 ? '#39845c' : '#bd5555'}">
+            ${money(projectProfit)}
+          </strong>
+        </div>
+      </div>
+
+      <h3 style="margin-top:25px">Customer & Supplier Balances</h3>
+
+      <dl>
+        <div><dt>Customer Outstanding</dt>
+          <dd style="color:#bd5555">${money(customerBalance)}</dd></div>
+        <div><dt>Supplier Outstanding</dt>
+          <dd>${money(supplierBalance)}</dd></div>
+        <div><dt>Unpaid Expenses</dt>
+          <dd>${money(expenseBalance)}</dd></div>
+      </dl>
+
+      <h3>Project Products (${items.length})</h3>
+
+      <div class="tablewrap" style="margin-top:12px">
+        <table>
+          <thead>
+            <tr>
+              <th>PRODUCT</th>
+              <th>QUANTITY</th>
+              <th>UNIT</th>
+              <th>EST. COST</th>
+              <th>TARGET PRICE</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items.map(item => `
+              <tr>
+                <td>
+                  <b>${safe(item.item_name)}</b>
+                  <small>${safe(item.specification)}</small>
+                </td>
+                <td>${Number(item.quantity).toLocaleString()}</td>
+                <td>${safe(item.unit)}</td>
+                <td>${money(item.estimated_unit_cost)}</td>
+                <td>${money(item.target_unit_price)}</td>
+              </tr>
+            `).join('') || `
+              <tr><td colspan="5">No products registered.</td></tr>
+            `}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top:25px">Procurement Summary</h3>
+      <p class="muted">
+        Purchase records: ${purchases.length}
+        · Total purchases: ${money(purchaseCost)}
+      </p>
+
+      <h3 style="margin-top:20px">Expenses Summary</h3>
+      <p class="muted">
+        Expense records: ${expenses.length}
+        · Total expenses: ${money(expenseTotal)}
+      </p>
+
+      <h3 style="margin-top:20px">Invoices & Payments</h3>
+      <p class="muted">
+        Invoices: ${invoices.length}
+        · Payments received: ${money(received)}
+      </p>
+
+      <h3 style="margin-top:20px">Deliveries</h3>
+      <p class="muted">
+        Delivery records: ${deliveries.length}
+      </p>
+
+      <h3 style="margin-top:25px">Project Activity</h3>
+      <div class="timeline">
+        ${events.map(event => `
+          <div>
+            <span class="eventdot"></span>
+            <div>
+              <b>${safe(event.description)}</b>
+              <small>${safe(new Date(event.created_at).toLocaleString('en-TZ'))}</small>
+            </div>
+          </div>
+        `).join('') || '<p class="muted">No activity recorded yet.</p>'}
+      </div>
+
+      <p class="muted" style="margin-top:20px">
+        Notes: ${safe(project.notes || 'No additional notes')}
+      </p>
+    `;
+
+  } catch (error) {
+    const slot = currentSlot();
+    if (slot) {
+      slot.innerHTML = `
+        <div class="alert">
+          ${esc(errorText(error))}
+        </div>
+      `;
+    }
+  }
+}
+
+/* OPEN PROJECT DETAILS */
+
+document.addEventListener('click', async event => {
+  const row = event.target.closest('[data-lxp-project]');
+  if (!row) return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  if (!lxpAllowed()) return;
+
+  await lxpViewProject(row.dataset.lxpProject);
+}, true);
+
+/* ==========================================
+   END LEONIX PROJECT DETAILS — STEP 2D
+========================================== */
+
+
+  
   const initial=config();connect(SUPABASE_URL||initial.url,SUPABASE_ANON_KEY||initial.key);
 </script></body></html>
