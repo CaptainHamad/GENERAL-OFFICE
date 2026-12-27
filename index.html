@@ -4911,8 +4911,10 @@ async function lxpFetch() {
   }
 }
 
+
 function lxpInstallMenu() {
   if (!lxpAllowed()) return;
+
 
   const nav = $('#sidebar nav');
 
@@ -4932,8 +4934,13 @@ function lxpInstallMenu() {
   nav.appendChild(button);
 }
 
+let lxpSelectedProjectId = null;
 function lxpShow() {
   if (!lxpAllowed()) return;
+    if (lxpSelectedProjectId) {
+  lxpViewProject(lxpSelectedProjectId);
+  return;
+}
 
   const heading = $('.pagehead h1');
   const description = $('.pagehead p');
@@ -5520,6 +5527,12 @@ document.addEventListener('click', async event => {
   return;
 }
 
+if (action.dataset.lxpAction === 'back') {
+  lxpSelectedProjectId = null;
+  lxpShow();
+  return;
+}
+
 if (action.dataset.lxpAction === 'new') {
   lxpProjectForm();
   return;
@@ -5569,20 +5582,35 @@ async function lxpViewProject(id) {
   const client = sb;
   const actor = me.id;
 
-  dialog(`
-    <div class="modalhead">
-      <div>
-        <span class="eyebrow">LEONIX / PROJECT WORKSPACE</span>
-        <h2>Project Details</h2>
-      </div>
-      <button class="iconbtn" type="button"
-        data-action="close">✕</button>
-    </div>
+   lxpSelectedProjectId = id;
 
-    <div class="detailbody" id="lxp-detail-content">
-      <p>Loading project information...</p>
-    </div>
-  `);
+  const heading = $('.pagehead h1');
+  const description = $('.pagehead p');
+  const buttons = $('.pagehead .headbuttons');
+
+  if (heading) heading.textContent = 'Project Workspace';
+
+  if (description) {
+    description.textContent =
+      'Manage project information, products and financial performance.';
+  }
+
+  if (buttons) {
+    buttons.innerHTML = `
+      <button class="outline"
+        data-lxp-action="back">
+        ← Back to Projects
+      </button>
+    `;
+  }
+
+  $('#pagebody').innerHTML = `
+    <section class="panel">
+      <div class="detailbody" id="lxp-detail-content">
+        <p>Loading project information...</p>
+      </div>
+    </section>
+  `;
 
   function currentSlot() {
     const slot = $('#lxp-detail-content');
@@ -5592,7 +5620,7 @@ async function lxpViewProject(id) {
       client !== sb ||
       actor !== me?.id ||
       !lxpAllowed() ||
-      !$('#modal').open
+    
     ) return null;
 
     return slot;
