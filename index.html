@@ -5616,8 +5616,7 @@ async function lxpViewProject(id) {
       token !== lxpDetailToken ||
       client !== sb ||
       actor !== me?.id ||
-      !lxpAllowed() ||
-    
+      !lxpAllowed()
     ) return null;
 
     return slot;
