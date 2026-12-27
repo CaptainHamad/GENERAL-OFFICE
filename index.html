@@ -6531,6 +6531,8 @@ document.addEventListener('submit', async event => {
       !lxpCanOperate()
     ) return;
 
+    busy = false;
+
     closeDialog();
 
     toast('Expense imehifadhiwa kikamilifu.');
