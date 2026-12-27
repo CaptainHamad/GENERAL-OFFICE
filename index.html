@@ -6288,10 +6288,17 @@ document.addEventListener('submit', async event => {
 
     await lxpViewProject(projectId);
 
-  } catch (error) {
-    toast(errorText(error));
+} catch (error) {
+  console.error('LEONIX PURCHASE SAVE ERROR:', error);
 
-  } finally {
+  toast(
+    error.message ||
+    error.details ||
+    error.hint ||
+    errorText(error)
+  );
+
+} finally {
     busy = false;
     controls.forEach(control => control.disabled = false);
   }
