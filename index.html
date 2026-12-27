@@ -5578,7 +5578,10 @@ if (action.dataset.lxpAction === 'new') {
   lxpProjectForm();
   return;
 }
-
+if (action.dataset.lxpAction === 'purchase') {
+  lxpPurchaseForm();
+  return;
+}
 if (action.dataset.lxpAction === 'add-item') {
   $('#lxp-items-container')?.insertAdjacentHTML(
     'beforeend',
@@ -5609,6 +5612,130 @@ if (action.dataset.lxpAction === 'close') {
 /* ==========================================
    END LEONIX PROJECTS STEP 2A
 ========================================== */
+
+/* ==========================================
+   LEONIX PROCUREMENT — PURCHASE FORM
+   STEP 2F.1
+========================================== */
+
+async function lxpPurchaseForm() {
+  if (!lxpCanOperate() || !lxpSelectedProjectId) {
+    toast('Huna ruhusa ya kurekodi purchase.');
+    return;
+  }
+
+  try {
+    const { data: items, error } = await sb
+      .from('hub_leonix_project_items')
+      .select('id, item_name, unit')
+      .eq('project_id', lxpSelectedProjectId)
+      .order('created_at', { ascending: true });
+
+    if (error) throw error;
+
+    const productOptions = (items || []).map(item => `
+      <option value="${item.id}">
+        ${esc(item.item_name)} (${esc(item.unit)})
+      </option>
+    `).join('');
+
+    dialog(`
+      <div class="modalhead">
+        <div>
+          <span class="eyebrow">LEONIX PROCUREMENT</span>
+          <h2>Record New Purchase</h2>
+          <p class="muted">
+            Record products purchased for this project.
+          </p>
+        </div>
+
+        <button class="iconbtn" type="button"
+          data-lxp-action="close">✕</button>
+      </div>
+
+      <form id="lxp-purchase-form">
+
+        <label>
+          Product Selection
+          <select name="item_id">
+            <option value="">＋ New product / Not listed</option>
+            ${productOptions}
+          </select>
+        </label>
+
+        <label>
+          Product Name
+          <input name="item_name" required maxlength="200"
+            placeholder="Enter purchased product name">
+        </label>
+
+        <div class="formrow">
+          <label>
+            Supplier Name
+            <input name="supplier_name" required maxlength="200">
+          </label>
+
+          <label>
+            Supplier Contact
+            <input name="supplier_contact" maxlength="100">
+          </label>
+        </div>
+
+        <div class="formrow">
+          <label>
+            Purchase Date
+            <input name="purchase_date" type="date" required
+              value="${new Date().toISOString().slice(0,10)}">
+          </label>
+
+          <label>
+            Quantity
+            <input name="quantity" type="number"
+              min="0.001" step="0.001" required>
+          </label>
+        </div>
+
+        <div class="formrow">
+          <label>
+            Unit
+            <input name="unit" required maxlength="40"
+              placeholder="Bags, kg, tonnes, pcs">
+          </label>
+
+          <label>
+            Unit Cost
+            <input name="unit_cost" type="number"
+              min="0" step="0.01" required>
+          </label>
+        </div>
+
+        <label>
+          Reference Number
+          <input name="reference_number" maxlength="100">
+        </label>
+
+        <label>
+          Notes
+          <textarea name="notes" rows="3"
+            maxlength="3000"></textarea>
+        </label>
+
+        <div class="modalactions">
+          <button type="button" class="outline"
+            data-lxp-action="close">Cancel</button>
+
+          <button type="submit">Save Purchase</button>
+        </div>
+
+      </form>
+    `);
+
+  } catch (error) {
+    toast(errorText(error));
+  }
+}
+
+/* END STEP 2F.1 */
 
 /* ==========================================
    LEONIX PROJECT DETAILS — STEP 2D
@@ -5958,12 +6085,38 @@ async function lxpViewProject(id) {
       </p>
       </div>
 
-      <div class="lxp-tab-content" data-lxp-panel="procurement" hidden>
-        <div class="lxp-section">
-          <h3>Products & Procurement</h3>
-          <p class="muted">Product procurement management will be added here.</p>
-        </div>
+      
+<div class="lxp-tab-content" data-lxp-panel="procurement" hidden>
+  <div class="lxp-section">
+
+    <div style="display:flex;justify-content:space-between;
+                align-items:center;gap:12px;flex-wrap:wrap">
+
+      <div>
+        <h3>Products & Procurement</h3>
+        <p class="muted">
+          Manage products purchased for this project.
+        </p>
       </div>
+
+      ${lxpCanOperate() ? `
+        <button type="button"
+          data-lxp-action="purchase">
+          ＋ Add Purchase
+        </button>
+      ` : ''}
+
+    </div>
+
+    <div style="margin-top:20px">
+      <p class="muted">
+        Purchase records will be displayed here.
+      </p>
+    </div>
+
+  </div>
+</div>
+
 
       <div class="lxp-tab-content" data-lxp-panel="expenses" hidden>
         <div class="lxp-section">
@@ -6053,6 +6206,98 @@ document.addEventListener('click', async event => {
    END LEONIX PROJECT DETAILS — STEP 2D
 ========================================== */
 
+
+/* ==========================================
+   LEONIX PROCUREMENT — SAVE PURCHASE
+========================================== */
+
+document.addEventListener('submit', async event => {
+  const form = event.target;
+
+  if (form.id !== 'lxp-purchase-form') return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  if (busy) return;
+
+  if (!sb || !lxpCanOperate() || !lxpSelectedProjectId) {
+    toast('Huna ruhusa ya kurekodi purchase.');
+    return;
+  }
+
+  if (!form.reportValidity()) return;
+
+  const values = Object.fromEntries(new FormData(form));
+
+  const quantity = Number(values.quantity);
+  const unitCost = Number(values.unit_cost);
+
+  if (
+    !Number.isFinite(quantity) || quantity <= 0 ||
+    !Number.isFinite(unitCost) || unitCost < 0
+  ) {
+    toast('Quantity au unit cost si sahihi.');
+    return;
+  }
+
+  const projectId = lxpSelectedProjectId;
+  const client = sb;
+  const actor = me.id;
+
+  const payload = {
+    project_id: projectId,
+    item_id: values.item_id || null,
+    supplier_name: values.supplier_name.trim(),
+    supplier_contact: values.supplier_contact.trim(),
+    purchase_date: values.purchase_date,
+    item_name: values.item_name.trim(),
+    quantity,
+    unit: values.unit.trim(),
+    unit_cost: unitCost,
+    total_cost: quantity * unitCost,
+    reference_number: values.reference_number.trim(),
+    notes: (values.notes || '').trim(),
+    created_by: actor
+  };
+
+  busy = true;
+
+  const controls = form.querySelectorAll(
+    'button, input, select, textarea'
+  );
+
+  controls.forEach(control => control.disabled = true);
+
+  try {
+    const { error } = await client
+      .from('hub_leonix_project_purchases')
+      .insert(payload);
+
+    if (error) throw error;
+
+    if (
+      client !== sb ||
+      actor !== me?.id ||
+      !lxpCanOperate()
+    ) return;
+
+    closeDialog();
+
+    toast('Purchase imehifadhiwa kikamilifu.');
+
+    await lxpViewProject(projectId);
+
+  } catch (error) {
+    toast(errorText(error));
+
+  } finally {
+    busy = false;
+    controls.forEach(control => control.disabled = false);
+  }
+}, true);
+
+/* END LEONIX PROCUREMENT — SAVE PURCHASE */
 
   
   const initial=config();connect(SUPABASE_URL||initial.url,SUPABASE_ANON_KEY||initial.key);
