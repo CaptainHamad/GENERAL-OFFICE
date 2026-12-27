@@ -5751,30 +5751,6 @@ async function lxpPurchaseForm() {
         productUnit.readOnly = false;
       }
     });
-
-        const productSelect = $('#lxp-purchase-item');
-    const productName = $('#lxp-purchase-item-name');
-    const productUnit = $('#lxp-purchase-unit');
-
-    productSelect?.addEventListener('change', () => {
-      const selected = items.find(
-        item => item.id === productSelect.value
-      );
-
-      if (selected) {
-        productName.value = selected.item_name;
-        productUnit.value = selected.unit;
-
-        productName.readOnly = true;
-        productUnit.readOnly = true;
-      } else {
-        productName.value = '';
-        productUnit.value = '';
-
-        productName.readOnly = false;
-        productUnit.readOnly = false;
-      }
-    });
   } catch (error) {
     toast(errorText(error));
   }
