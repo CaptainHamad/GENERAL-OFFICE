@@ -5655,19 +5655,27 @@ async function lxpPurchaseForm() {
 
       <form id="lxp-purchase-form">
 
-        <label>
-          Product Selection
-          <select name="item_id">
-            <option value="">＋ New product / Not listed</option>
-            ${productOptions}
-          </select>
-        </label>
+       <label>
+  Select Product
+  <select name="item_id" id="lxp-purchase-item">
+    <option value="">＋ Add New Product</option>
+    ${productOptions}
+  </select>
+</label>
 
-        <label>
-          Product Name
-          <input name="item_name" required maxlength="200"
-            placeholder="Enter purchased product name">
-        </label>
+<label>
+  Product Name
+  <input name="item_name" id="lxp-purchase-item-name"
+    required maxlength="200"
+    placeholder="Product name">
+</label>
+
+<label>
+  Unit
+  <input name="unit" id="lxp-purchase-unit"
+    required maxlength="40"
+    placeholder="Bags, kg, tonnes, pcs">
+</label>
 
         <div class="formrow">
           <label>
@@ -5695,20 +5703,11 @@ async function lxpPurchaseForm() {
           </label>
         </div>
 
-        <div class="formrow">
-          <label>
-            Unit
-            <input name="unit" required maxlength="40"
-              placeholder="Bags, kg, tonnes, pcs">
-          </label>
-
-          <label>
-            Unit Cost
-            <input name="unit_cost" type="number"
-              min="0" step="0.01" required>
-          </label>
-        </div>
-
+        <label>
+  Unit Cost
+  <input name="unit_cost" type="number"
+    min="0" step="0.01" required>
+</label>
         <label>
           Reference Number
           <input name="reference_number" maxlength="100">
@@ -5729,7 +5728,53 @@ async function lxpPurchaseForm() {
 
       </form>
     `);
+    const productSelect = $('#lxp-purchase-item');
+    const productName = $('#lxp-purchase-item-name');
+    const productUnit = $('#lxp-purchase-unit');
 
+    productSelect?.addEventListener('change', () => {
+      const selected = items.find(
+        item => item.id === productSelect.value
+      );
+
+      if (selected) {
+        productName.value = selected.item_name;
+        productUnit.value = selected.unit;
+
+        productName.readOnly = true;
+        productUnit.readOnly = true;
+      } else {
+        productName.value = '';
+        productUnit.value = '';
+
+        productName.readOnly = false;
+        productUnit.readOnly = false;
+      }
+    });
+
+        const productSelect = $('#lxp-purchase-item');
+    const productName = $('#lxp-purchase-item-name');
+    const productUnit = $('#lxp-purchase-unit');
+
+    productSelect?.addEventListener('change', () => {
+      const selected = items.find(
+        item => item.id === productSelect.value
+      );
+
+      if (selected) {
+        productName.value = selected.item_name;
+        productUnit.value = selected.unit;
+
+        productName.readOnly = true;
+        productUnit.readOnly = true;
+      } else {
+        productName.value = '';
+        productUnit.value = '';
+
+        productName.readOnly = false;
+        productUnit.readOnly = false;
+      }
+    });
   } catch (error) {
     toast(errorText(error));
   }
