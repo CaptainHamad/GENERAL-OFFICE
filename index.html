@@ -7159,6 +7159,177 @@ function lxpDocumentForm() {
 }
 
 /* END LEONIX DOCUMENT UPLOAD FORM */
+/* ==========================================
+   LEONIX DOCUMENTS — SAVE TO STORAGE
+========================================== */
+
+document.addEventListener('submit', async event => {
+
+  const form = event.target;
+
+  if (form.id !== 'lxp-document-form') return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  if (busy) return;
+
+  if (!sb || !me?.active || !lxpCanOperate() || !lxpSelectedProjectId) {
+    toast('Huna ruhusa au session imeisha.');
+    return;
+  }
+
+  if (!form.reportValidity()) return;
+
+  const client = sb;
+  const actor = me.id;
+  const projectId = lxpSelectedProjectId;
+
+  const documentName = form.elements.document_name.value.trim();
+  const documentType = form.elements.document_type.value;
+  const file = form.elements.document_file.files[0];
+  const notes = form.elements.notes.value.trim();
+
+  if (!file) {
+    toast('Tafadhali chagua file.');
+    return;
+  }
+
+  const allowedTypes = [
+    'supplier_invoice',
+    'supplier_contract',
+    'customer_contract',
+    'signed_delivery_note'
+  ];
+
+  if (!allowedTypes.includes(documentType)) {
+    toast('Document type si sahihi.');
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    toast('File limezidi kiwango cha 10 MB.');
+    return;
+  }
+
+  const extension = file.name.split('.').pop().toLowerCase();
+
+  const allowedExtensions = [
+    'pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'
+  ];
+
+  if (!allowedExtensions.includes(extension)) {
+    toast('File format hairuhusiwi.');
+    return;
+  }
+
+  const mimeTypes = {
+    pdf: 'application/pdf',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  };
+
+  const safeName = file.name
+    .replace(/[^\w.-]+/g, '_')
+    .replace(/^\.+/, '')
+    .slice(-150);
+
+  const storagePath =
+    `${projectId}/${crypto.randomUUID()}-${safeName}`;
+
+  const button = form.querySelector('button[type="submit"]');
+
+  busy = true;
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Uploading...';
+  }
+
+  let uploaded = false;
+
+  try {
+
+    const { error: uploadError } = await client
+      .storage
+      .from('leonix-project-documents')
+      .upload(storagePath, file, {
+        contentType: mimeTypes[extension],
+        upsert: false
+      });
+
+    if (uploadError) throw uploadError;
+
+    uploaded = true;
+
+    if (
+      client !== sb ||
+      actor !== me?.id ||
+      projectId !== lxpSelectedProjectId ||
+      !lxpCanOperate()
+    ) {
+      throw new Error('Session au project imebadilika. Jaribu tena.');
+    }
+
+    const { error: insertError } = await client
+      .from('hub_leonix_project_documents')
+      .insert({
+        project_id: projectId,
+        document_name: documentName,
+        document_type: documentType,
+        storage_path: storagePath,
+        original_file_name: file.name,
+        mime_type: mimeTypes[extension],
+        file_size: file.size,
+        notes: notes,
+        uploaded_by: actor
+      });
+
+    if (insertError) throw insertError;
+
+    busy = false;
+    closeDialog();
+
+    toast('Document imehifadhiwa kikamilifu.');
+
+    await lxpLoadDocuments();
+
+  } catch (error) {
+
+    console.error('LEONIX DOCUMENT UPLOAD ERROR:', error);
+
+    if (uploaded && client === sb) {
+      const { error: cleanupError } = await client
+        .storage
+        .from('leonix-project-documents')
+        .remove([storagePath]);
+
+      if (cleanupError) {
+        console.error('DOCUMENT CLEANUP ERROR:', cleanupError);
+      }
+    }
+
+    toast(errorText(error));
+
+  } finally {
+
+    busy = false;
+
+    if (button) {
+      button.disabled = false;
+      button.textContent = 'Upload Document';
+    }
+
+  }
+
+}, true);
+
+/* END LEONIX DOCUMENT STORAGE SAVE */
+
+  
 /* Load documents when Documents tab is opened. */
 document.addEventListener('click', event => {
   const tab = event.target.closest('[data-lxp-tab="documents"]');
