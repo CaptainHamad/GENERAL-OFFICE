@@ -7034,6 +7034,192 @@ document.addEventListener('submit', async event => {
 /* END LEONIX EXPENSES — SAVE EXPENSE */
 
 
+/* ==========================================
+   LEONIX INVOICE — SAVE INVOICE
+========================================== */
+
+document.addEventListener('submit', async event => {
+  const form = event.target;
+
+  if (form.id !== 'lxp-invoice-form') return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  if (busy) return;
+
+  if (!sb || !lxpCanOperate() || !lxpSelectedProjectId) {
+    toast('Huna ruhusa ya kuhifadhi invoice.');
+    return;
+  }
+
+  if (!form.reportValidity()) return;
+
+  const values = Object.fromEntries(new FormData(form));
+
+  const rows = Array.from(
+    form.querySelectorAll('[data-invoice-item]')
+  );
+
+  if (!rows.length) {
+    toast('Invoice lazima iwe na angalau item moja.');
+    return;
+  }
+
+  const invoiceItems = [];
+
+  for (const row of rows) {
+    const itemName = row.querySelector('[name="item_name"]').value.trim();
+    const unit = row.querySelector('[name="unit"]').value.trim();
+    const quantity = Number(row.querySelector('[name="quantity"]').value);
+    const unitPrice = Number(row.querySelector('[name="unit_price"]').value);
+
+    if (
+      !itemName ||
+      !unit ||
+      !Number.isFinite(quantity) ||
+      quantity <= 0 ||
+      !Number.isFinite(unitPrice) ||
+      unitPrice < 0
+    ) {
+      toast('Kagua maelezo ya item, quantity na unit price.');
+      return;
+    }
+
+    invoiceItems.push({
+      item_id: null,
+      item_name: itemName,
+      quantity,
+      unit,
+      unit_price: unitPrice,
+      line_total: quantity * unitPrice
+    });
+  }
+
+  const taxRate = Number(values.tax_rate);
+
+  if (
+    !Number.isFinite(taxRate) ||
+    taxRate < 0 ||
+    taxRate > 100
+  ) {
+    toast('VAT rate si sahihi.');
+    return;
+  }
+
+  const subtotal = invoiceItems.reduce(
+    (sum, item) => sum + item.line_total,
+    0
+  );
+
+  const taxAmount = subtotal * taxRate / 100;
+  const totalAmount = subtotal + taxAmount;
+
+  const projectId = lxpSelectedProjectId;
+  const client = sb;
+  const actor = me.id;
+
+  const invoicePayload = {
+    project_id: projectId,
+    invoice_number: values.invoice_number.trim(),
+    quotation_number: (values.quotation_number || '').trim(),
+    invoice_date: values.invoice_date,
+    due_date: values.due_date || null,
+    customer_name: values.customer_name.trim(),
+    customer_contact: (values.customer_contact || '').trim(),
+    customer_address: (values.customer_address || '').trim(),
+    currency: values.currency,
+    tax_rate: taxRate,
+    subtotal,
+    tax_amount: taxAmount,
+    total_amount: totalAmount,
+    status: 'draft',
+    notes: (values.notes || '').trim(),
+    created_by: actor
+  };
+
+  busy = true;
+
+  const controls = form.querySelectorAll(
+    'button, input, select, textarea'
+  );
+
+  controls.forEach(control => control.disabled = true);
+
+  let invoiceId = null;
+
+  try {
+    const { data: invoice, error: invoiceError } = await client
+      .from('hub_leonix_project_invoices')
+      .insert(invoicePayload)
+      .select('id')
+      .single();
+
+    if (invoiceError) throw invoiceError;
+
+    invoiceId = invoice.id;
+
+    const itemPayload = invoiceItems.map(item => ({
+      invoice_id: invoiceId,
+      item_id: item.item_id,
+      item_name: item.item_name,
+      quantity: item.quantity,
+      unit: item.unit,
+      unit_price: item.unit_price,
+      line_total: item.line_total
+    }));
+
+    const { error: itemsError } = await client
+      .from('hub_leonix_project_invoice_items')
+      .insert(itemPayload);
+
+    if (itemsError) throw itemsError;
+
+    if (
+      client !== sb ||
+      actor !== me?.id ||
+      !lxpCanOperate()
+    ) return;
+
+    busy = false;
+    closeDialog();
+
+    toast('Invoice imehifadhiwa kikamilifu.');
+
+    await lxpViewProject(projectId);
+
+  } catch (error) {
+    console.error('LEONIX INVOICE SAVE ERROR:', error);
+
+    // Jaribu kuondoa invoice header ikiwa items hazikuhifadhiwa.
+    if (invoiceId) {
+      const { error: cleanupError } = await client
+        .from('hub_leonix_project_invoices')
+        .delete()
+        .eq('id', invoiceId);
+
+      if (cleanupError) {
+        console.error('INVOICE CLEANUP ERROR:', cleanupError);
+      }
+    }
+
+    toast(
+      error.message ||
+      error.details ||
+      error.hint ||
+      errorText(error)
+    );
+
+  } finally {
+    busy = false;
+    controls.forEach(control => control.disabled = false);
+  }
+}, true);
+
+/* END LEONIX INVOICE — SAVE INVOICE */
+
+
+
   
   const initial=config();connect(SUPABASE_URL||initial.url,SUPABASE_ANON_KEY||initial.key);
 </script></body></html>
