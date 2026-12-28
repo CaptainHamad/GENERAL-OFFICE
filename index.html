@@ -5664,7 +5664,12 @@ if (action.dataset.lxpAction === 'invoice-new') {
   lxpInvoiceForm();
   return;
 }
-  
+if (action.dataset.lxpAction === 'invoice-pdf') {
+  lxpInvoicePdf(action.dataset.invoiceId);
+  return;
+}
+
+
 if (action.dataset.lxpAction === 'add-item') {
   $('#lxp-items-container')?.insertAdjacentHTML(
     'beforeend',
@@ -6749,7 +6754,16 @@ async function lxpViewProject(id) {
                 <td style="color:${balance > 0 ? '#bd5555' : '#39845c'}">
                   ${money(balance)}
                 </td>
-                <td>${safe(invoice.status)}</td>
+                <td>
+  ${safe(invoice.status)}
+  <button type="button"
+    class="outline"
+    data-lxp-action="invoice-pdf"
+    data-invoice-id="${safe(invoice.id)}"
+    style="margin-top:7px;padding:7px 10px;font-size:10px">
+    VIEW / PRINT PDF
+  </button>
+</td>
               </tr>
             `;
           }).join('') || `
@@ -7218,6 +7232,561 @@ document.addEventListener('submit', async event => {
 
 /* END LEONIX INVOICE — SAVE INVOICE */
 
+
+/* ==========================================
+   LEONIX INVOICE — PDF GENERATOR
+   Reference: Mohoro Health Center Invoice
+========================================== */
+
+async function lxpInvoicePdf(invoiceId) {
+  const printWindow = window.open('', '_blank');
+
+  if (!printWindow) {
+    toast('Ruhusu pop-ups kwenye browser ili kufungua PDF.');
+    return;
+  }
+
+  const client = sb;
+  const actor = me?.id;
+  const projectId = lxpSelectedProjectId;
+
+  const escHtml = value => String(value ?? '').replace(
+    /[&<>"']/g,
+    char => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[char])
+  );
+
+  printWindow.document.write(`
+    <html>
+    <head><title>LEONIX Invoice</title></head>
+    <body style="font-family:Arial;padding:30px">
+      <h3>Preparing LEONIX invoice...</h3>
+      <p>Please wait.</p>
+    </body>
+    </html>
+  `);
+
+  try {
+    if (!client || !actor || !projectId) {
+      throw new Error('Fungua project husika kwanza.');
+    }
+
+    const [invoiceResult, itemsResult] = await Promise.all([
+      client.from('hub_leonix_project_invoices')
+        .select('*')
+        .eq('id', invoiceId)
+        .eq('project_id', projectId)
+        .single(),
+
+      client.from('hub_leonix_project_invoice_items')
+        .select('*')
+        .eq('invoice_id', invoiceId)
+        .order('created_at', { ascending: true })
+    ]);
+
+    if (invoiceResult.error) throw invoiceResult.error;
+    if (itemsResult.error) throw itemsResult.error;
+
+    if (client !== sb || actor !== me?.id) {
+      throw new Error('Session imebadilika. Ingia tena.');
+    }
+
+    const invoice = invoiceResult.data;
+    const items = itemsResult.data || [];
+
+    if (!items.length) {
+      throw new Error('Invoice hii haina items.');
+    }
+
+    const currency = invoice.currency || 'TZS';
+
+    const formatter = new Intl.NumberFormat('en-TZ', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+    const amount = value => formatter.format(Number(value || 0));
+
+    function numberWords(number) {
+      const ones = [
+        'Zero','One','Two','Three','Four','Five',
+        'Six','Seven','Eight','Nine','Ten',
+        'Eleven','Twelve','Thirteen','Fourteen',
+        'Fifteen','Sixteen','Seventeen','Eighteen',
+        'Nineteen'
+      ];
+
+      const tens = [
+        '','','Twenty','Thirty','Forty','Fifty',
+        'Sixty','Seventy','Eighty','Ninety'
+      ];
+
+      function underThousand(n) {
+        let result = '';
+
+        if (n >= 100) {
+          result += ones[Math.floor(n / 100)] + ' Hundred';
+          n %= 100;
+          if (n) result += ' ';
+        }
+
+        if (n >= 20) {
+          result += tens[Math.floor(n / 10)];
+          if (n % 10) result += '-' + ones[n % 10];
+        } else if (n > 0) {
+          result += ones[n];
+        }
+
+        return result;
+      }
+
+      if (!Number.isSafeInteger(number) || number < 0) {
+        return 'Amount not available';
+      }
+
+      if (number === 0) return 'Zero';
+
+      const units = [
+        '', 'Thousand', 'Million', 'Billion', 'Trillion'
+      ];
+
+      let parts = [];
+      let index = 0;
+
+      while (number > 0) {
+        const group = number % 1000;
+
+        if (group) {
+          const text = underThousand(group);
+          parts.unshift(
+            text + (units[index] ? ' ' + units[index] : '')
+          );
+        }
+
+        number = Math.floor(number / 1000);
+        index++;
+      }
+
+      return parts.join(' ');
+    }
+
+    const total = Number(invoice.total_amount || 0);
+    const whole = Math.floor(total + 0.000001);
+    const cents = Math.round((total - whole) * 100);
+
+    const currencyWords = currency === 'USD'
+      ? 'US Dollars'
+      : 'Tanzanian Shillings';
+
+    const amountInWords =
+      `${numberWords(whole)} ${currencyWords}` +
+      (cents ? ` and ${numberWords(cents)} Cents` : '') +
+      ' Only.';
+
+    const logoUrl = new URL(
+      './assets/leonix-logo.png',
+      window.location.href
+    ).href;
+
+    const rows = items.map((item, index) => {
+      const quantity = Number(item.quantity || 0);
+      const unitPrice = Number(item.unit_price || 0);
+      const lineTotal = Number(
+        item.line_total ?? quantity * unitPrice
+      );
+
+      return `
+        <tr>
+          <td class="number">${index + 1}</td>
+          <td class="description">${escHtml(item.item_name)}</td>
+          <td class="uom">${escHtml(item.unit)}</td>
+          <td class="qty">${amount(quantity)}</td>
+          <td class="money">${amount(unitPrice)}</td>
+          <td class="money">${amount(lineTotal)}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const invoiceDate = escHtml(invoice.invoice_date || '');
+    const dueDate = invoice.due_date
+      ? escHtml(invoice.due_date)
+      : '';
+
+    const quotation = escHtml(invoice.quotation_number || '');
+    const invoiceNo = escHtml(invoice.invoice_number || '');
+    const customer = escHtml(invoice.customer_name || '');
+    const address = escHtml(invoice.customer_address || '');
+    const contact = escHtml(invoice.customer_contact || '');
+
+    const subtotal = Number(invoice.subtotal || 0);
+    const vat = Number(invoice.tax_amount || 0);
+    const vatRate = Number(invoice.tax_rate || 0);
+
+    const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${invoiceNo} - LEONIX SALES INVOICE</title>
+
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 13mm 14mm 19mm 14mm;
+
+    @bottom-left {
+      content: "LEONIX LOGISTICS AND GENERAL SUPPLY LIMITED";
+      font-family: Arial, sans-serif;
+      font-size: 8px;
+      color: #243d68;
+      border-top: 1px solid #d9a84e;
+      padding-top: 7px;
+    }
+
+    @bottom-right {
+      content: "Page " counter(page);
+      font-family: Arial, sans-serif;
+      font-size: 8px;
+      color: #243d68;
+      border-top: 1px solid #d9a84e;
+      padding-top: 7px;
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 10px;
+    color: #171717;
+    background: white;
+  }
+
+  .header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    min-height: 95px;
+  }
+
+  .logo {
+    width: 155px;
+    height: 88px;
+    object-fit: contain;
+    object-position: left top;
+  }
+
+  .company {
+    flex: 1;
+    text-align: right;
+    padding-top: 8px;
+    line-height: 1.55;
+    font-size: 10px;
+  }
+
+  .company strong {
+    display: block;
+    color: #243d68;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .invoice-title {
+    text-align: center;
+    color: #243d68;
+    font-size: 23px;
+    font-weight: 700;
+    margin: 13px 0 23px;
+  }
+
+  .customer-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    min-height: 82px;
+    line-height: 1.55;
+    font-size: 11px;
+  }
+
+  .customer-grid strong,
+  .quotation-grid strong {
+    font-weight: 700;
+  }
+
+  .right {
+    text-align: right;
+  }
+
+  .quotation-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    line-height: 1.6;
+    font-size: 11px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #dce1e8;
+    margin-bottom: 18px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 10px;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  th {
+    background: #243d68 !important;
+    color: white !important;
+    border: 1px solid #d4d9e1;
+    padding: 8px 5px;
+    text-align: left;
+    font-size: 9px;
+    font-weight: 700;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  td {
+    border: 1px solid #d9dce2;
+    padding: 8px 5px;
+    vertical-align: middle;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  tbody tr:nth-child(even) {
+    background: #f1f3f8 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .number { width: 5%; text-align: center; }
+  .description { width: 46%; }
+  .uom { width: 10%; text-align: center; }
+  .qty { width: 7%; text-align: center; }
+  .money { width: 16%; text-align: right; }
+
+  .summary {
+    margin-top: 18px;
+    background: #edf2f8 !important;
+    border-top: 2px solid #243d68;
+    border-bottom: 2px solid #243d68;
+    padding: 8px 10px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 7px 0;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .summary-row.total {
+    border-top: 1px solid #243d68;
+    font-size: 12px;
+    padding-top: 12px;
+  }
+
+  .words {
+    margin-top: 17px;
+    line-height: 1.6;
+    font-size: 10px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .bank {
+    margin-top: 17px;
+    line-height: 1.6;
+    font-size: 10px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .signatures {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 45px;
+    margin: 48px 20px 20px;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .sign-line {
+    border-top: 1px solid #777;
+    padding-top: 6px;
+  }
+
+  @media screen {
+    body {
+      max-width: 210mm;
+      margin: 25px auto;
+      padding: 10mm 14mm;
+      box-shadow: 0 0 12px #0002;
+    }
+  }
+
+  @media print {
+    body { margin: 0; padding: 0; }
+    .no-print { display: none !important; }
+  }
+</style>
+</head>
+
+<body>
+
+  <div class="header">
+    <img class="logo" src="${logoUrl}" alt="LEONIX Logo">
+
+    <div class="company">
+      <strong>LEONIX LOGISTICS AND GENERAL SUPPLY LIMITED</strong>
+      <b>TIN: 206-379-278</b><br>
+      PICHA YA NDEGE, PWANI<br>
+      Phone: 0699 446 205<br>
+      Email: leonixcompnyltd01@gmail.com
+    </div>
+  </div>
+
+  <div class="invoice-title">SALES INVOICE</div>
+
+  <div class="customer-grid">
+    <div>
+      <strong>BILL TO:</strong><br>
+      ${customer}<br>
+      ${address}
+      ${contact ? `<br>${contact}` : ''}
+    </div>
+
+    <div class="right">
+      <strong>DATE:</strong> ${invoiceDate}<br>
+      ${dueDate ? `Due Date: ${dueDate}<br>` : ''}
+      <strong>Currency:</strong> ${escHtml(currency)}
+    </div>
+  </div>
+
+  <div class="quotation-grid">
+    <div>
+      <strong>QUOTATION NO.:</strong><br>
+      ${quotation}
+    </div>
+
+    <div class="right">
+      <strong>INVOICE NO.:</strong><br>
+      ${invoiceNo}
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="number">#</th>
+        <th class="description">ITEM DESCRIPTION</th>
+        <th class="uom">UOM</th>
+        <th class="qty">QTY</th>
+        <th class="money">UNIT PRICE</th>
+        <th class="money">AMOUNT (${escHtml(currency)})</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      ${rows}
+    </tbody>
+  </table>
+
+  <div class="summary">
+    <div class="summary-row">
+      <span>SUBTOTAL (VAT EXCLUSIVE)</span>
+      <span>${amount(subtotal)}</span>
+    </div>
+
+    <div class="summary-row">
+      <span>VAT (${amount(vatRate)}%)</span>
+      <span>${amount(vat)}</span>
+    </div>
+
+    <div class="summary-row total">
+      <span>TOTAL (VAT INCLUSIVE)</span>
+      <span>${amount(total)}</span>
+    </div>
+  </div>
+
+  <div class="words">
+    <strong>AMOUNT IN WORDS (VAT INCLUSIVE):</strong>
+    ${escHtml(amountInWords)}
+  </div>
+
+  <div class="bank">
+    <strong>BANK ACCOUNT</strong><br>
+    NMB | Account No.: 24210074351<br>
+    Account Name: LEONIX LOGISTICS AND GENERAL SUPPLY LIMITED
+  </div>
+
+  <div class="signatures">
+    <div class="sign-line">Prepared By</div>
+    <div class="sign-line">Authorized Signature / Stamp</div>
+  </div>
+
+  <div class="no-print" style="text-align:center;margin:30px 0">
+    <button onclick="window.print()"
+      style="background:#243d68;color:white;padding:12px 25px;border:0;border-radius:5px;cursor:pointer">
+      PRINT / SAVE AS PDF
+    </button>
+  </div>
+
+</body>
+</html>
+`;
+
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+
+    printWindow.onload = () => {
+      const logo = printWindow.document.querySelector('.logo');
+
+      if (logo && !logo.complete) {
+        logo.onload = () => {};
+      }
+    };
+
+  } catch (error) {
+    console.error('LEONIX PDF ERROR:', error);
+
+    printWindow.document.body.innerHTML =
+      `<h3>Invoice PDF Error</h3><p>${escHtml(error.message || error)}</p>`;
+
+    toast(error.message || errorText(error));
+  }
+}
+
+/* END LEONIX INVOICE PDF GENERATOR */
 
 
   
