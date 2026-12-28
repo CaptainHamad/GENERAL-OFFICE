@@ -6695,27 +6695,31 @@ async function lxpViewProject(id) {
     <div class="stats" style="
   margin-top:20px;
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
-  gap:16px;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
   width:100%;
   box-sizing:border-box;
 ">
 
-      <div class="stat">
+      <div class="stat" style="min-width:0;overflow:hidden">
         <div class="stat-top">Total Invoiced</div>
-        <strong>${money(invoiced)}</strong>
+        <strong style="font-size:20px;letter-spacing:-.6px;white-space:nowrap">
+  ${money(invoiced)}
+</strong>
       </div>
 
       <div class="stat">
         <div class="stat-top">Payments Received</div>
-        <strong>${money(received)}</strong>
+        <strong style="font-size:20px;letter-spacing:-.6px;white-space:nowrap">
+  ${money(received)}
+</strong>
       </div>
 
       <div class="stat">
         <div class="stat-top">Outstanding Balance</div>
-        <strong style="color:#bd5555">
-          ${money(customerBalance)}
-        </strong>
+<strong style="font-size:20px;letter-spacing:-.6px;white-space:nowrap;color:#bd5555">
+  ${money(customerBalance)}
+</strong>
       </div>
 
       <div class="stat">
