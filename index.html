@@ -214,14 +214,110 @@ async function load(quiet=false){if(!sb||!session||loading)return;loading=true;t
 function pendingView(){$('#app').innerHTML=`<div class="loading"><div class="brandmark">G<span>·</span></div><h1>Akaunti inasubiri ruhusa</h1><p>${esc(me.email)} · ${esc(me.active?'Pending':'Haijawezeshwa')}</p><p>Director achague cheo, kampuni na kitengo chako kwenye Timu na ruhusa.</p><div class="headbuttons"><button data-action="refresh">Kagua tena</button><button class="outline" data-action="setup">Maelekezo ya kuanza</button><button class="outline" data-action="logout">Ondoka</button></div></div>`}
 function setup(){const cfg=config();dialog(`<div class="modalhead"><div><span class="eyebrow">HTML + CSS + JAVASCRIPT + SUPABASE</span><h2>Maelekezo ya kuunganisha</h2></div><button class="iconbtn" data-action="close">✕</button></div><div class="detailbody"><ol class="setupsteps"><li>Unda Supabase project yako. Kwenye SQL Editor, copy na run <b>SQL yote</b> hapa chini. Script inaunda tables zenye prefix <code>hub_</code> na RLS.</li><li>Weka file hili kama <code>index.html</code> kwenye GitHub repository. Washa GitHub Pages (Deploy from branch). Tumia HTTPS URL ya page yako.</li><li>Supabase Authentication → URL Configuration: weka GitHub Pages URL kama Site URL na Redirect URL. Kwa GitHub project pages, jumuisha subpath ya repository.</li><li>Weka Project URL na <b>publishable / anon key</b> hapa au kwenye constants mbili mwanzoni mwa JavaScript. Public key inaweza kuwa kwenye frontend; <b>usiweke service_role au secret key.</b></li><li>Jisajili, thibitisha email ikiwa confirmation imewashwa, kisha ingia. Akaunti inaanza Pending.</li><li>Kwa Director wa kwanza pekee, run bootstrap SQL iliyo chini kwa email halisi. Baadaye Directors wape akaunti nyingine ruhusa kwenye Timu na ruhusa.</li></ol><form id="config-form"><label>Supabase Project URL<input name="url" type="url" placeholder="https://your-project.supabase.co" value="${esc(SUPABASE_URL||cfg.url||'')}" required></label><label>Publishable / anon key<input name="key" type="text" placeholder="sb_publishable_… au legacy anon JWT" value="${esc(SUPABASE_ANON_KEY||cfg.key||'')}" required></label><button type="submit" style="margin-top:16px">Hifadhi na unganisha</button></form><h3 class="historytitle">1. Database setup SQL</h3><button class="outline" data-action="copy-sql">Copy SQL yote</button><textarea class="sqlbox" id="sql-text" readonly rows="12"></textarea><h3 class="historytitle">2. Bootstrap Director wa kwanza</h3><p class="muted">Run hii tofauti baada ya akaunti kujisajili. Badili email kwa akaunti halisi. Hii hufanywa kwenye Supabase SQL Editor, si browser.</p><textarea id="bootstrap-text" class="sqlbox" readonly rows="4"></textarea><button class="outline" data-action="copy-bootstrap">Copy bootstrap SQL</button><div class="notice small">Hili ni toleo la kwanza la coordination: tasks, approvals, goals na reports. Vehicle stock, mikopo ya wateja na accounting ledgers ziongezwe kama modules tofauti baada ya msingi huu kuthibitishwa.</div><p class="muted" style="margin-top:16px">Docs: <a target="_blank" rel="noopener" href="https://supabase.com/docs/guides/database/postgres/row-level-security">Supabase RLS</a> · <a target="_blank" rel="noopener" href="https://supabase.com/docs/guides/auth/managing-user-data">User profiles</a></p></div>`);$('#sql-text').value=$('#supabase-setup').textContent;$('#bootstrap-text').value="update public.hub_profiles\nset role='director', company=null, department='', active=true\nwhere lower(email)=lower('"+(session?.user?.email||'YOUR_REAL_EMAIL').replace(/'/g,"''")+"');"}
 function filtered(){return items.filter(r=>(company==='all'||r.company===company)&&(!search||(r.title+' '+r.description+' '+person(r.assignee)).toLowerCase().includes(search.toLowerCase())))}
-function rows(list){return list.length?`<div class="tablewrap"><table><thead><tr><th>KAZI / TAARIFA</th><th>KAMPUNI</th><th>MHUSIKA</th><th>DEADLINE / KIASI</th><th>STATUS</th><th></th></tr></thead><tbody>${list.map(r=>`<tr><td><button class="rowlink" data-action="detail" data-id="${esc(r.id)}">${esc(r.title)}</button><small>${esc(r.department||KINDS[r.kind])}</small>${r.kind==='goal'?`<div class="goalprogress"><div class="progress"><span style="width:${r.progress}%"></span></div><small>${r.progress}%</small></div>`:''}</td><td><span class="companypill" style="color:${C[r.company].color}">${C[r.company].short}</span></td><td>${esc(person(r.assignee))}</td><td>${r.kind==='approval'?money(r.amount):fmt(r.due)}</td><td>${badge(r.status)}</td><td><button class="iconbtn" data-action="detail" data-id="${esc(r.id)}" aria-label="Fungua rekodi">↗</button></td></tr>`).join('')}</tbody></table></div>`:empty('Hakuna rekodi bado',page in KINDS?page:null)}
+function rows(list){return list.length?`<div class="tablewrap"><table><thead><tr><th>KAZI / TAARIFA</th><th>KAMPUNI</th><th>MHUSIKA</th><th>DEADLINE / KIASI</th><th>STATUS</th><th></th></tr></thead><tbody>${list.map(r=>`<tr><td><button class="rowlink" data-action="detail" data-id="${esc(r.id)}">${esc(r.title)}</button><small>
+${r.kind==='report'
+  ? `${({
+      management:'Management Report',
+      department:'Department Report',
+      financial:'Financial Report',
+      project:'Project Report',
+      performance:'Performance Report'
+    }[r.report_category]||'Report')} · ${esc(r.report_period||'Period not specified')}`
+  : esc(r.department||KINDS[r.kind])
+}
+</small>${r.kind==='goal'?`<div class="goalprogress"><div class="progress"><span style="width:${r.progress}%"></span></div><small>${r.progress}%</small></div>`:''}</td><td><span class="companypill" style="color:${C[r.company].color}">${C[r.company].short}</span></td><td>${esc(person(r.assignee))}</td><td>${r.kind==='approval'?money(r.amount):fmt(r.due)}</td><td>${badge(r.status)}</td><td><button class="iconbtn" data-action="detail" data-id="${esc(r.id)}" aria-label="Fungua rekodi">↗</button></td></tr>`).join('')}</tbody></table></div>`:empty('Hakuna rekodi bado',page in KINDS?page:null)}
 function empty(title,kind){return `<div class="empty"><div>◫</div><h3>${esc(title)}</h3><p>Rekodi zitapatikana hapa zikiongezwa na timu.</p>${kind?`<button class="soft" data-action="new" data-kind="${kind}">＋ Ongeza ${KINDS[kind]}</button>`:''}</div>`}
 function render(){if(!me?.active)return pendingView();const list=filtered(),tasks=list.filter(r=>r.kind==='task'),pending=list.filter(r=>r.kind==='approval'&&['gm','directors'].includes(r.status)),done=tasks.filter(r=>r.status==='done'),late=tasks.filter(r=>r.status!=='done'&&r.due&&r.due<day());
  $('#app').innerHTML=`<div class="app"><aside class="sidebar" id="sidebar"><a class="brand" href="#"><div class="brandmark">G<span>·</span></div><div><strong>GROUP HUB</strong><small>OPERATIONS WORKSPACE</small></div></a><div class="workspace"><span class="live"></span> GROUP OF COMPANIES</div><div class="navlabel">USIMAMIZI WA PAMOJA</div><nav>${NAV.map(([k,l,i])=>`<button class="${page===k?'selected':''}" data-action="nav" data-page="${k}"><span class="navicon">${i}</span>${l}${k==='approval'&&pending.length?`<em>${pending.length}</em>`:''}</button>`).join('')}</nav><div class="sidefoot"><button class="mini-flow" data-action="setup">⚙ Maelekezo na connection</button><div class="profile"><span class="avatar">${esc(me.full_name.slice(0,1)||'U')}</span><div><b>${esc(me.full_name||me.email)}</b><small>${ROLES[me.role]}</small></div><button class="iconbtn" data-action="logout" title="Ondoka">↪</button></div></div></aside><button class="scrim" data-action="menu" aria-label="Funga menyu"></button><main><header class="topbar"><div class="crumb"><button class="mobile-menu" data-action="menu" aria-label="Fungua menyu">☰</button><span>Workspace</span><span>/</span><b>${NAV.find(n=>n[0]===page)?.[1]}</b></div><div class="topright"><span class="private"><span class="live"></span> ${esc(ROLES[me.role])}</span><button class="iconbtn" data-action="refresh" title="Pakia upya">↻</button></div></header><div class="content"><div class="pagehead"><div><div class="eyebrow">KAMPUNI TATU. MWELEKEO MMOJA.</div><h1>${page==='dashboard'?'Picha kamili ya utendaji.':NAV.find(n=>n[0]===page)?.[1]}</h1><p>${page==='dashboard'?'Kazi, maamuzi na maendeleo katika sehemu moja.':page==='team'?'Akaunti, majukumu na mipaka ya kila mtu.':'Panga, fuatilia na uwajibishe kila hatua ya kazi.'}</p></div><div class="headbuttons"><button class="outline" data-action="export">↓ Export CSV</button>${!['team','history','companies'].includes(page)?`<button data-action="new" data-kind="${page in KINDS?page:'task'}">＋ ${page in KINDS?KINDS[page]:'Kazi'} mpya</button>`:''}</div></div><div class="filterbar"><div class="companytabs"><button class="${company==='all'?'active':''}" data-action="company" data-company="all">Kampuni zote</button>${companyKeys().map(k=>`<button class="${company===k?'active':''}" data-action="company" data-company="${k}"><span style="background:${C[k].color}"></span>${C[k].short}</button>`).join('')}</div><label class="search">⌕ <input id="search" aria-label="Tafuta" placeholder="Tafuta kazi au taarifa…" value="${esc(search)}"></label></div><div id="pagebody"></div><footer>GROUP OPERATIONS HUB <span>Mpangilio wa kazi. Uwazi wa maamuzi.</span></footer></div></main></div>`;
  let html='';
  if(page==='dashboard'){html=`<section class="stats">${[['Kazi zilizo wazi',tasks.length-done.length,'Zinaendelea / hazijaanza'],['Maombi yanasubiri',pending.length,'Kwa GM / Directors'],['Zimekamilika',done.length,`${tasks.length?Math.round(done.length/tasks.length*100):0}% ya kazi`],['Deadline zimepita',late.length,'Zinahitaji ufuatiliaji']].map(([a,n,b],i)=>`<div class="stat stat${i}"><div class="stat-top">${a}</div><strong>${n}</strong><small>${b}</small></div>`).join('')}</section><div class="sectionheading"><h2>Biashara zako</h2><button class="textbtn" data-action="nav" data-page="companies">Angalia kampuni →</button></div><section class="companygrid">${companyKeys().filter(k=>company==='all'||k===company).map(k=>{const t=tasks.filter(r=>r.company===k),n=t.filter(r=>r.status==='done').length;return `<button class="companycard" data-action="company-tasks" data-company="${k}"><div class="cohead"><span class="coicon" style="color:${C[k].color};background:${C[k].color}15">◫</span><span>↗</span></div><h3>${C[k].name}</h3><p>${C[k].desc}</p><div class="cocount"><span><b>${t.length}</b> kazi</span><span><b>${pending.filter(r=>r.company===k).length}</b> maombi</span></div><div class="progress"><span style="background:${C[k].color};width:${t.length?n/t.length*100:0}%"></span></div><small>${n} kati ya ${t.length} zimekamilika</small></button>`}).join('')}</section><section class="lowergrid"><div class="panel"><div class="panelhead"><h2>Kazi za kufuatilia</h2><button class="textbtn" data-action="nav" data-page="task">Zote →</button></div>${rows([...late,...tasks.filter(r=>r.status!=='done'&&!late.includes(r))].slice(0,5))}</div><div class="panel flowpanel"><div class="panelhead"><h2>Flow ya maamuzi</h2><span class="tiny">APPROVALS</span></div>${[['01','Manager / Kiongozi wa kitengo','Anaanzisha ombi na maelezo'],['02','General Manager','Anakagua na kupendekeza kwa Directors'],['03','Directors','Idhini ya mwisho au kukataa kwa sababu']].map(([n,t,d])=>`<div class="flowstep"><span>${n}</span><div><b>${t}</b><small>${d}</small></div></div>`).join('')}<div class="flownote">◇ Maombi ya GM huenda moja kwa moja kwa Directors.</div></div></section>`}
  else if(page==='companies'){html=`<div class="companydetails">${companyKeys().filter(k=>company==='all'||k===company).map(k=>`<section class="panel"><div class="panelhead"><div><span class="eyebrow" style="color:${C[k].color}">${C[k].short}</span><h2>${C[k].name}</h2><p>${C[k].desc}</p></div><button class="outline" data-action="new" data-kind="task" data-company="${k}">＋ Kazi mpya</button></div><div class="departmentgrid">${D[k].filter(d=>me.role!=='lead'||d===me.department).map(d=>`<div class="dept"><b>${d}</b><small>${esc(members.filter(m=>m.active&&m.company===k&&m.department===d).map(m=>m.full_name).join(', ')||'Kiongozi hajawekwa')}</small></div>`).join('')}</div></section>`).join('')}</div>`}
- else if(page in KINDS){const a=list.filter(r=>r.kind===page&&(statusFilter==='all'||r.status===statusFilter));html=`<section class="panel"><div class="panelhead"><h2>${KINDS[page]} <span class="count">${a.length}</span></h2><select id="status-filter" aria-label="Chuja status"><option value="all">Status zote</option>${options(STATUS,statusFilter)}</select></div>${rows(a)}</section>`}
+ else if(page in KINDS && page !== 'report'){const a=list.filter(r=>r.kind===page&&(statusFilter==='all'||r.status===statusFilter));html=`<section class="panel"><div class="panelhead"><h2>${KINDS[page]} <span class="count">${a.length}</span></h2><select id="status-filter" aria-label="Chuja status"><option value="all">Status zote</option>${options(STATUS,statusFilter)}</select></div>${rows(a)}</section>`}
+ else if(page === 'report'){
+
+  const reports = list.filter(r => r.kind === 'report');
+
+  const submitted = reports.filter(r => r.status === 'submitted').length;
+  const approved = reports.filter(r => r.status === 'approved').length;
+  const rejected = reports.filter(r => r.status === 'rejected').length;
+
+  const companyReports = companyKeys().map(k => ({
+    key: k,
+    total: reports.filter(r => r.company === k).length,
+    pending: reports.filter(r =>
+      r.company === k && r.status === 'submitted'
+    ).length
+  }));
+
+ html = `
+    ${lxpAllowed() ? lxReportSummaryHtml() : ''}
+
+    <section class="stats">
+      <div class="stat stat0">
+        <div class="stat-top">Total Reports</div>
+        <strong>${reports.length}</strong>
+        <small>All submitted reports</small>
+      </div>
+
+      <div class="stat stat1">
+        <div class="stat-top">Pending Review</div>
+        <strong>${submitted}</strong>
+        <small>Awaiting management review</small>
+      </div>
+
+      <div class="stat stat2">
+        <div class="stat-top">Approved Reports</div>
+        <strong>${approved}</strong>
+        <small>Reviewed and approved</small>
+      </div>
+
+      <div class="stat stat3">
+        <div class="stat-top">Rejected Reports</div>
+        <strong>${rejected}</strong>
+        <small>Require attention</small>
+      </div>
+
+    </section>
+
+    <div class="sectionheading">
+      <h2>Company Reporting</h2>
+    </div>
+
+    <section class="companygrid">
+      ${companyReports
+        .filter(c => company === 'all' || company === c.key)
+        .map(c => `
+          <div class="companycard">
+
+            <h3>${C[c.key].name}</h3>
+
+            <div class="cocount">
+              <span><b>${c.total}</b> Reports</span>
+              <span><b>${c.pending}</b> Pending</span>
+            </div>
+
+          </div>
+        `).join('')}
+    </section>
+
+    <section class="panel" style="margin-top:24px">
+
+      <div class="panelhead">
+        <div>
+          <h2>Reports Register</h2>
+          <p class="muted">
+            Submitted management and departmental reports
+          </p>
+        </div>
+
+        <span class="tiny">${reports.length} REPORTS</span>
+      </div>
+
+      ${rows(reports)}
+
+    </section>
+  `;
+}
  else if(page==='team'){html=`<div class="notice"><div><b>Watumiaji wajisajili kwanza, kisha Director awawezeshe.</b><p>Director / GM: kampuni zote. Manager: kampuni yake. Kiongozi: kitengo chake. Inactive na Pending hawaoni taarifa za biashara.</p></div></div><section class="panel"><div class="panelhead"><h2>Timu ya uongozi</h2><span class="tiny">${members.length} AKAUNTI</span></div><div class="peoplegrid">${members.filter(m=>company==='all'||m.company===company||!m.company).map(m=>`<div class="person"><span class="avatar">${esc(m.full_name.slice(0,1)||'U')}</span><h3>${esc(m.full_name)}</h3><p>${esc(m.email)}</p><span class="rolepill">${ROLES[m.role]}</span><small>${esc(C[m.company]?.name||'Ngazi ya kundi')}${m.department?' · '+esc(m.department):''}</small><span class="memberstate">${m.active?'● Active':'○ Pending / inactive'}</span>${me.role==='director'?`<button class="outline" data-action="member" data-id="${m.id}" style="margin-top:15px;font-size:11px">Weka ruhusa</button>`:''}</div>`).join('')}</div></section>`}
  else if(page==='history'){html=`<section class="panel"><div class="panelhead"><h2>Historia ya matukio</h2><span class="tiny">MATUKIO 300 YA KARIBUNI</span></div>${timeline(events.filter(e=>company==='all'||e.company===company))}</section>`}
  $('#pagebody').innerHTML=html;
@@ -229,9 +325,47 @@ function render(){if(!me?.active)return pendingView();const list=filtered(),task
 function timeline(es){return es.length?`<div class="timeline">${es.map(e=>`<div><span class="eventdot"></span><div><b>${esc(e.message)}</b><small>${esc(e.actor_name)} · ${esc(C[e.company]?.short||'GROUP')} · ${fmt(e.created_at)}</small></div></div>`).join('')}</div>`:empty('Hakuna matukio bado')}
 function departmentOptions(co,val){const ds=(D[co]||[]).filter(d=>me.role!=='lead'||d===me.department);return `${me.role!=='lead'?'<option value="">Ngazi ya kampuni</option>':''}${ds.map(d=>`<option ${val===d?'selected':''}>${esc(d)}</option>`).join('')}`}
 function assigneeOptions(co,val){return `<option value="">Panga baadaye</option>${members.filter(m=>m.active&&(m.company===co||['director','gm'].includes(m.role))&&(me.role!=='lead'||m.department===me.department)).map(m=>`<option value="${m.id}" ${m.id===val?'selected':''}>${esc(m.full_name)} — ${ROLES[m.role]}</option>`).join('')}`}
-function createForm(kind,co){co=co|| (company!=='all'?company:companyKeys()[0]);dialog(`<div class="modalhead"><div><span class="eyebrow">WORKSPACE</span><h2>${KINDS[kind]} mpya</h2></div><button class="iconbtn" data-action="close">✕</button></div><form id="create-form"><input type="hidden" name="kind" value="${kind}"><label>Kichwa<input name="title" maxlength="180" required></label><label>Maelezo<textarea name="description" rows="4" maxlength="5000" placeholder="Kazi, matokeo yanayotarajiwa au sababu za ombi…"></textarea></label><div class="formrow"><label>Kampuni<select name="company" id="form-company">${options(Object.fromEntries(companyKeys().map(k=>[k,C[k].name])),co)}</select></label><label>Kitengo<select name="department" id="form-dept" ${me.role==='lead'?'required':''}>${departmentOptions(co,me.department)}</select></label></div><div class="formrow"><label>Mhusika<select name="assignee" id="form-assignee">${assigneeOptions(co,'')}</select></label><label>Deadline<input type="date" name="due"></label></div><div class="formrow"><label>Kipaumbele<select name="priority">${options({normal:'Kawaida',high:'Juu',urgent:'Dharura'},'normal')}</select></label>${kind==='approval'?'<label>Kiasi (TZS)<input type="number" name="amount" min="0" max="9999999999999999" step="1" value="0" required></label>':''}</div>${kind==='approval'?`<div class="notice small">Ombi linapelekwa kwa ${group()?'Directors':'General Manager'}. Hakuna kuidhinisha ombi lako mwenyewe.</div>`:''}<div class="modalactions"><button type="button" class="outline" data-action="close">Ghairi</button><button type="submit">Hifadhi</button></div></form>`)}
+function createForm(kind,co){co=co|| (company!=='all'?company:companyKeys()[0]);dialog(`<div class="modalhead"><div><span class="eyebrow">WORKSPACE</span><h2>${KINDS[kind]} mpya</h2></div><button class="iconbtn" data-action="close">✕</button></div><form id="create-form"><input type="hidden" name="kind" value="${kind}"><label>Kichwa<input name="title" maxlength="180" required></label><label>Maelezo<textarea name="description" rows="4" maxlength="5000" placeholder="Eleza taarifa muhimu za ripoti..."></textarea></label>
+
+${kind==='report'?`
+<div class="formrow">
+  <label>Aina ya Ripoti
+    <select name="report_category" required>
+      <option value="">Chagua aina</option>
+      <option value="management">Management Report</option>
+      <option value="department">Department Report</option>
+      <option value="financial">Financial Report</option>
+      <option value="project">Project Report</option>
+      <option value="performance">Performance Report</option>
+    </select>
+  </label>
+
+  <label>Kipindi cha Ripoti
+    <input name="report_period" maxlength="100"
+      placeholder="Mfano: December 2026" required>
+  </label>
+</div>
+`:''}<div class="formrow"><label>Kampuni<select name="company" id="form-company">${options(Object.fromEntries(companyKeys().map(k=>[k,C[k].name])),co)}</select></label><label>Kitengo<select name="department" id="form-dept" ${me.role==='lead'?'required':''}>${departmentOptions(co,me.department)}</select></label></div><div class="formrow"><label>Mhusika<select name="assignee" id="form-assignee">${assigneeOptions(co,'')}</select></label><label>Deadline<input type="date" name="due"></label></div><div class="formrow"><label>Kipaumbele<select name="priority">${options({normal:'Kawaida',high:'Juu',urgent:'Dharura'},'normal')}</select></label>${kind==='approval'?'<label>Kiasi (TZS)<input type="number" name="amount" min="0" max="9999999999999999" step="1" value="0" required></label>':''}</div>${kind==='approval'?`<div class="notice small">Ombi linapelekwa kwa ${group()?'Directors':'General Manager'}. Hakuna kuidhinisha ombi lako mwenyewe.</div>`:''}<div class="modalactions"><button type="button" class="outline" data-action="close">Ghairi</button><button type="submit">Hifadhi</button></div></form>`)}
 function detail(id){const r=byId(id);if(!r)return;activeDetail=id;const canUpdate=['task','goal'].includes(r.kind)&&(me.role!=='lead'||r.created_by===me.id||r.assignee===me.id),canDecide=r.kind==='approval'&&((r.status==='gm'&&group())||(r.status==='directors'&&me.role==='director'));
- dialog(`<div class="modalhead"><div><span class="eyebrow">${C[r.company].short} / ${KINDS[r.kind]}</span><h2>${esc(r.title)}</h2></div><button class="iconbtn" data-action="close">✕</button></div><div class="detailbody">${badge(r.status)}<p class="description">${esc(r.description||'Hakuna maelezo ya ziada.')}</p><dl><div><dt>Mhusika</dt><dd>${esc(person(r.assignee))}</dd></div><div><dt>Deadline</dt><dd>${fmt(r.due)}</dd></div><div><dt>Aliyeanzisha</dt><dd>${esc(person(r.created_by))}</dd></div><div><dt>Kitengo</dt><dd>${esc(r.department||'Ngazi ya kampuni')}</dd></div>${r.kind==='approval'?`<div><dt>Kiasi</dt><dd>${money(r.amount)}</dd></div>`:''}</dl>
+ dialog(`<div class="modalhead"><div><span class="eyebrow">${C[r.company].short} / ${KINDS[r.kind]}</span><h2>${esc(r.title)}</h2></div><button class="iconbtn" data-action="close">✕</button></div><div class="detailbody">${badge(r.status)}<p class="description">${esc(r.description||'Hakuna maelezo ya ziada.')}</p><dl><div><dt>Mhusika</dt><dd>${esc(person(r.assignee))}</dd></div><div><dt>Deadline</dt><dd>${fmt(r.due)}</dd></div><div><dt>Aliyeanzisha</dt><dd>${esc(person(r.created_by))}</dd></div><div><dt>Kitengo</dt><dd>${esc(r.department||'Ngazi ya kampuni')}</dd></div>
+
+${r.kind==='report'?`
+<div>
+  <dt>Aina ya Ripoti</dt>
+  <dd>${esc({
+    management:'Management Report',
+    department:'Department Report',
+    financial:'Financial Report',
+    project:'Project Report',
+    performance:'Performance Report'
+  }[r.report_category]||'Haijabainishwa')}</dd>
+</div>
+
+<div>
+  <dt>Kipindi cha Ripoti</dt>
+  <dd>${esc(r.report_period||'Haijabainishwa')}</dd>
+</div>
+`:''}${r.kind==='approval'?`<div><dt>Kiasi</dt><dd>${money(r.amount)}</dd></div>`:''}</dl>
  ${canUpdate?`<form id="update-form"><input type="hidden" name="id" value="${r.id}"><div class="formrow"><label>Status<select name="status">${options({todo:STATUS.todo,in_progress:STATUS.in_progress,done:STATUS.done},r.status)}</select></label><label>Maendeleo (%)<input type="number" min="0" max="100" step="1" name="progress" value="${r.progress}" required></label></div>${me.role!=='lead'?`<div class="formrow"><label>Mhusika<select name="assignee">${assigneeOptions(r.company,r.assignee)}</select></label><label>Deadline<input type="date" name="due" value="${esc(r.due||'')}"></label></div>`:''}<button type="submit" style="margin-top:16px">Hifadhi maendeleo</button></form>`:''}
  ${canDecide?(r.created_by===me.id?'<div class="notice small">Ombi lako linahitaji uamuzi wa kiongozi mwingine mwenye mamlaka.</div>':`<form id="decision-form"><h3 class="historytitle">${r.status==='gm'?'Mapendekezo ya General Manager':'Uamuzi wa Directors'}</h3><input type="hidden" name="id" value="${r.id}"><label>Uamuzi<select name="decision">${options(r.status==='gm'?{recommend:'Pendekeza kwa Directors',reject:'Kataa'}:{approve:'Idhinisha',reject:'Kataa'},r.status==='gm'?'recommend':'approve')}</select></label><label>Sababu<textarea name="note" maxlength="2000" rows="3" required></textarea></label><button type="submit" style="margin-top:16px">Wasilisha uamuzi</button></form>`):''}
  <h3 class="historytitle">Historia na maoni</h3>${timeline(events.filter(e=>e.item_id===id))}<form id="comment-form"><input type="hidden" name="id" value="${r.id}"><label>Ongeza maoni<textarea name="message" rows="2" maxlength="2000" required></textarea></label><button type="submit" style="margin-top:14px">Wasilisha maoni</button></form></div>`)}
@@ -5035,6 +5169,284 @@ async function lxpFetch() {
 }
 
 
+/* =========================================
+   LEONIX MANAGEMENT REPORTS
+   READ ONLY DATA LOADER
+========================================= */
+
+let lxReportData = {
+  projects: [],
+  payments: [],
+  expenses: [],
+  purchases: [],
+  invoices: [],
+  deliveries: [],
+  tenders: []
+};
+
+let lxReportLoading = false;
+let lxReportError = '';
+
+
+  
+async function lxReportFetch() {
+  if (!sb || !lxpAllowed() || lxReportLoading) return;
+
+  lxReportLoading = true;
+  lxReportError = '';
+
+  try {
+    const [
+      projects,
+      payments,
+      expenses,
+      purchases,
+      invoices,
+      deliveries
+    ] = await Promise.all([
+      sb.from('hub_leonix_projects')
+        .select('*')
+        .order('created_at', { ascending: false }),
+
+      sb.from('hub_leonix_project_payments')
+        .select('*')
+        .order('payment_date', { ascending: false }),
+
+      sb.from('hub_leonix_project_expenses')
+        .select('*')
+        .order('expense_date', { ascending: false }),
+
+      sb.from('hub_leonix_project_purchases')
+        .select('*')
+        .order('purchase_date', { ascending: false }),
+
+      sb.from('hub_leonix_project_invoices')
+        .select('*')
+        .order('invoice_date', { ascending: false }),
+
+      sb.from('hub_leonix_project_deliveries')
+        .select('*')
+        .order('delivery_date', { ascending: false })
+
+      sb.from('hub_leonix_tenders')
+  .select('*')
+  .order('created_at', { ascending: false })
+    ]);
+
+    const results = [
+      projects,
+      payments,
+      expenses,
+      purchases,
+      invoices,
+      deliveries,
+      tenders 
+    ];
+
+    const failed = results.find(result => result.error);
+
+    if (failed) throw failed.error;
+
+   lxReportData = {
+  projects: projects.data || [],
+  payments: payments.data || [],
+  expenses: expenses.data || [],
+  purchases: purchases.data || [],
+  invoices: invoices.data || [],
+  deliveries: deliveries.data || [],
+  tenders: tenders.data || []
+};
+  } catch (error) {
+    lxReportError = error.message || 'Failed to load LEONIX reports.';
+    console.error('LEONIX Reports:', error);
+  } finally {
+    lxReportLoading = false;
+  }
+}
+
+/* =========================================
+   LEONIX REPORT SUMMARY
+========================================= */
+
+function lxReportSummaryHtml() {
+  if (lxReportLoading) {
+    return `
+      <section class="panel">
+        <h2>LEONIX Financial Overview</h2>
+        <p class="muted">Loading financial records...</p>
+      </section>
+    `;
+  }
+
+  if (lxReportError) {
+    return `
+      <section class="panel">
+        <h2>LEONIX Financial Overview</h2>
+        <p class="muted">
+          ${esc(lxReportError)}
+        </p>
+      </section>
+    `;
+  }
+
+  const projects = lxReportData.projects || [];
+  const invoices = lxReportData.invoices || [];
+  const payments = lxReportData.payments || [];
+  const purchases = lxReportData.purchases || [];
+  const expenses = lxReportData.expenses || [];
+
+  const projectById = Object.fromEntries(
+    projects.map(project => [project.id, project])
+  );
+
+  const currencies = [...new Set(
+    projects.map(project => project.currency || 'TZS')
+  )];
+
+  const number = value => new Intl.NumberFormat('en-TZ', {
+    maximumFractionDigits: 2
+  }).format(Number(value) || 0);
+
+  const money = (value, currency) =>
+    `${esc(currency)} ${number(value)}`;
+
+  const currencyCards = currencies.map(currency => {
+    const projectIds = new Set(
+      projects
+        .filter(project => (project.currency || 'TZS') === currency)
+        .map(project => project.id)
+    );
+
+    const billed = invoices
+      .filter(invoice =>
+        projectIds.has(invoice.project_id) &&
+        invoice.status !== 'void'
+      )
+      .reduce((sum, invoice) =>
+        sum + Number(invoice.total_amount || 0), 0
+      );
+
+    const received = payments
+      .filter(payment =>
+        projectIds.has(payment.project_id) &&
+        payment.payment_type === 'customer_receipt'
+      )
+      .reduce((sum, payment) =>
+        sum + Number(payment.amount || 0), 0
+      );
+
+    const purchaseCost = purchases
+      .filter(purchase => projectIds.has(purchase.project_id))
+      .reduce((sum, purchase) => {
+        const total = Number(purchase.total_cost);
+
+        const cost = Number.isFinite(total) && total > 0
+          ? total
+          : Number(purchase.quantity || 0) *
+            Number(purchase.unit_cost || 0);
+
+        return sum + cost;
+      }, 0);
+
+    const expenseTotal = expenses
+      .filter(expense => projectIds.has(expense.project_id))
+      .reduce((sum, expense) =>
+        sum + Number(expense.amount || 0), 0
+      );
+
+    return {
+      currency,
+      billed,
+      received,
+      purchaseCost,
+      expenseTotal,
+      totalCost: purchaseCost + expenseTotal,
+      balance: billed - received
+    };
+  });
+
+  return `
+    <div class="sectionheading">
+      <h2>LEONIX Financial Overview</h2>
+      <p class="muted">
+        Project financial performance · Read only
+      </p>
+    </div>
+
+    <section class="stats">
+      <div class="stat stat0">
+        <div class="stat-top">Total Projects</div>
+        <strong>${projects.length}</strong>
+        <small>Registered projects</small>
+      </div>
+
+      <div class="stat stat1">
+        <div class="stat-top">Active Projects</div>
+        <strong>${projects.filter(p =>
+          !['completed', 'cancelled'].includes(p.status)
+        ).length}</strong>
+        <small>Projects in progress</small>
+      </div>
+
+      <div class="stat stat2">
+        <div class="stat-top">Completed Projects</div>
+        <strong>${projects.filter(p =>
+          p.status === 'completed'
+        ).length}</strong>
+        <small>Completed projects</small>
+      </div>
+    </section>
+
+    ${currencyCards.map(item => `
+      <section class="panel" style="margin-top:20px">
+        <div class="panelhead">
+          <h2>Financial Summary — ${esc(item.currency)}</h2>
+          <span class="tiny">LEONIX</span>
+        </div>
+
+        <section class="stats">
+          <div class="stat stat0">
+            <div class="stat-top">Invoiced</div>
+            <strong>${money(item.billed, item.currency)}</strong>
+          </div>
+
+          <div class="stat stat1">
+            <div class="stat-top">Cash Received</div>
+            <strong>${money(item.received, item.currency)}</strong>
+          </div>
+
+          <div class="stat stat2">
+            <div class="stat-top">Purchases</div>
+            <strong>${money(item.purchaseCost, item.currency)}</strong>
+          </div>
+
+          <div class="stat stat3">
+            <div class="stat-top">Project Expenses</div>
+            <strong>${money(item.expenseTotal, item.currency)}</strong>
+          </div>
+
+          <div class="stat">
+            <div class="stat-top">Total Recorded Costs</div>
+            <strong>${money(item.totalCost, item.currency)}</strong>
+          </div>
+
+          <div class="stat">
+            <div class="stat-top">Customer Balance</div>
+            <strong>${money(item.balance, item.currency)}</strong>
+          </div>
+        </section>
+      </section>
+    `).join('')}
+
+    <p class="muted" style="margin-top:14px">
+      Invoiced is not the same as cash received.
+      Recorded costs combine purchases and project expenses.
+      Different currencies are displayed separately.
+      These figures do not represent final accounting profit.
+    </p>
+  `;
+}
+  
 function lxpInstallMenu() {
   if (!lxpAllowed()) return;
 
@@ -5616,6 +6028,24 @@ load = async function(...args) {
   }
 };
 
+/* =========================================
+   CONNECT LEONIX DATA TO GROUP REPORTS
+========================================= */
+
+const lxReportOriginalLoad = load;
+
+load = async function(...args) {
+  await lxReportOriginalLoad(...args);
+
+  if (page === 'report' && lxpAllowed()) {
+    await lxReportFetch();
+
+    if (page === 'report') {
+      render();
+    }
+  }
+};
+  
 /* LEONIX Projects navigation and actions. */
 
 document.addEventListener('click', async event => {
