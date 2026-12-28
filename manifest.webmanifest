@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Group Operations Hub",
-  "short_name": "Group Hub",
-  "description": "Group Operations Management System",
+"name": "MATTEX GROUP",
+"short_name": "MATTEX",
+"description": "MATTEX Group Management System",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
