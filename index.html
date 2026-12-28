@@ -6692,7 +6692,14 @@ async function lxpViewProject(id) {
 
     </div>
 
-    <div class="stats" style="margin-top:20px">
+    <div class="stats" style="
+  margin-top:20px;
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:16px;
+  width:100%;
+  box-sizing:border-box;
+">
 
       <div class="stat">
         <div class="stat-top">Total Invoiced</div>
@@ -6720,9 +6727,20 @@ async function lxpViewProject(id) {
 
     <h3 style="margin-top:25px">Invoice Records</h3>
 
-    <div class="tablewrap" style="margin-top:15px">
+    <div class="tablewrap" style="
+  margin-top:15px;
+  width:100%;
+  max-width:100%;
+  overflow-x:auto;
+  box-sizing:border-box;
+">
 
-      <table>
+        <table style="
+    width:100%;
+    min-width:1050px;
+    border-collapse:collapse;
+    table-layout:auto;
+  ">
         <thead>
           <tr>
             <th>INVOICE NO.</th>
@@ -6732,6 +6750,7 @@ async function lxpViewProject(id) {
             <th>PAID</th>
             <th>BALANCE</th>
             <th>STATUS</th>
+<th style="min-width:190px">ACTIONS</th>
           </tr>
         </thead>
 
@@ -6758,28 +6777,71 @@ async function lxpViewProject(id) {
                 <td style="color:${balance > 0 ? '#bd5555' : '#39845c'}">
                   ${money(balance)}
                 </td>
-                <td>
-  ${safe(invoice.status)}
-  <button type="button"
-    class="outline"
-    data-lxp-action="invoice-pdf"
-    data-invoice-id="${safe(invoice.id)}"
-    style="margin-top:7px;padding:7px 10px;font-size:10px">
-    VIEW / PRINT PDF
-  </button>
-  <button type="button"
-  class="outline"
-  data-lxp-action="payment-new"
-  data-invoice-id="${safe(invoice.id)}"
-  style="margin-top:7px;padding:7px 10px;font-size:10px">
-  RECORD PAYMENT
-</button>
+                
+<td>
+  <span style="
+    display:inline-block;
+    padding:6px 10px;
+    border-radius:20px;
+    background:#eef3f0;
+    color:#24634e;
+    font-size:11px;
+    font-weight:700;
+    white-space:nowrap;
+  ">
+    ${safe(invoice.status.replaceAll('_',' ').toUpperCase())}
+  </span>
 </td>
+
+<td>
+  <div style="
+    display:flex;
+    flex-wrap:wrap;
+    gap:7px;
+    align-items:center;
+    min-width:180px;
+  ">
+    <button type="button"
+      data-lxp-action="invoice-pdf"
+      data-invoice-id="${safe(invoice.id)}"
+      style="
+        background:#244b70;
+        color:white;
+        border:0;
+        border-radius:7px;
+        padding:9px 12px;
+        font-size:10px;
+        font-weight:700;
+        cursor:pointer;
+        white-space:nowrap;
+      ">
+      PDF / PRINT
+    </button>
+
+    <button type="button"
+      data-lxp-action="payment-new"
+      data-invoice-id="${safe(invoice.id)}"
+      style="
+        background:#24634e;
+        color:white;
+        border:0;
+        border-radius:7px;
+        padding:9px 12px;
+        font-size:10px;
+        font-weight:700;
+        cursor:pointer;
+        white-space:nowrap;
+      ">
+      + PAYMENT
+    </button>
+  </div>
+</td>
+
               </tr>
             `;
           }).join('') || `
             <tr>
-              <td colspan="7">
+              <td colspan="8">
                 No invoices created yet.
               </td>
             </tr>
