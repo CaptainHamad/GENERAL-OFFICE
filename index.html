@@ -5669,6 +5669,10 @@ if (action.dataset.lxpAction === 'invoice-pdf') {
   return;
 }
 
+if (action.dataset.lxpAction === 'payment-new') {
+  lxpPaymentForm(action.dataset.invoiceId);
+  return;
+}
 
 if (action.dataset.lxpAction === 'add-item') {
   $('#lxp-items-container')?.insertAdjacentHTML(
@@ -6763,6 +6767,13 @@ async function lxpViewProject(id) {
     style="margin-top:7px;padding:7px 10px;font-size:10px">
     VIEW / PRINT PDF
   </button>
+  <button type="button"
+  class="outline"
+  data-lxp-action="payment-new"
+  data-invoice-id="${safe(invoice.id)}"
+  style="margin-top:7px;padding:7px 10px;font-size:10px">
+  RECORD PAYMENT
+</button>
 </td>
               </tr>
             `;
@@ -7786,6 +7797,155 @@ async function lxpInvoicePdf(invoiceId) {
 }
 
 /* END LEONIX INVOICE PDF GENERATOR */
+
+/* ==========================================
+   LEONIX — RECORD CUSTOMER PAYMENT FORM
+========================================== */
+
+async function lxpPaymentForm(invoiceId) {
+  if (!lxpCanOperate() || !lxpSelectedProjectId) {
+    toast('Huna ruhusa ya kurekodi malipo.');
+    return;
+  }
+
+  try {
+    const projectId = lxpSelectedProjectId;
+
+    const [
+      { data: invoice, error: invoiceError },
+      { data: payments, error: paymentsError }
+    ] = await Promise.all([
+      sb.from('hub_leonix_project_invoices')
+        .select('*')
+        .eq('id', invoiceId)
+        .eq('project_id', projectId)
+        .single(),
+
+      sb.from('hub_leonix_project_payments')
+        .select('amount')
+        .eq('invoice_id', invoiceId)
+        .eq('payment_type', 'customer_receipt')
+    ]);
+
+    if (invoiceError) throw invoiceError;
+    if (paymentsError) throw paymentsError;
+
+    const paid = (payments || []).reduce(
+      (sum, payment) => sum + Number(payment.amount || 0),
+      0
+    );
+
+    const total = Number(invoice.total_amount || 0);
+    const balance = Math.max(0, total - paid);
+
+    if (balance <= 0) {
+      toast('Invoice hii imelipwa kikamilifu.');
+      return;
+    }
+
+    const now = new Date();
+    const today =
+      `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+
+    const moneyFormat = value =>
+      new Intl.NumberFormat('en-TZ', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(value);
+
+    dialog(`
+      <div class="modalhead">
+        <div>
+          <span class="eyebrow">LEONIX LOGISTICS</span>
+          <h2>Record Customer Payment</h2>
+          <p class="muted">Record money received from this customer.</p>
+        </div>
+        <button type="button" class="iconbtn"
+          data-lxp-action="close">✕</button>
+      </div>
+
+      <div style="padding:14px;background:var(--soft);
+                  border-radius:10px;margin-bottom:18px">
+        <div class="formrow">
+          <div>
+            <small class="muted">Invoice Number</small>
+            <strong>${esc(invoice.invoice_number)}</strong>
+          </div>
+          <div>
+            <small class="muted">Customer</small>
+            <strong>${esc(invoice.customer_name)}</strong>
+          </div>
+        </div>
+
+        <div class="formrow" style="margin-top:14px">
+          <div>
+            <small class="muted">Invoice Total</small>
+            <strong>${esc(invoice.currency || 'TZS')} ${moneyFormat(total)}</strong>
+          </div>
+          <div>
+            <small class="muted">Already Paid</small>
+            <strong>${esc(invoice.currency || 'TZS')} ${moneyFormat(paid)}</strong>
+          </div>
+        </div>
+
+        <div style="margin-top:14px">
+          <small class="muted">Outstanding Balance</small>
+          <div style="font-size:23px;font-weight:800;color:#bd5555">
+            ${esc(invoice.currency || 'TZS')} ${moneyFormat(balance)}
+          </div>
+        </div>
+      </div>
+
+      <form id="lxp-payment-form"
+        data-invoice-id="${esc(invoice.id)}">
+
+        <label>Payment Date
+          <input name="payment_date" type="date"
+            value="${today}" required>
+        </label>
+
+        <label>Amount Received (${esc(invoice.currency || 'TZS')})
+          <input name="amount" type="number"
+            min="0.01" max="${balance}" step="0.01"
+            placeholder="Enter amount received" required>
+        </label>
+
+        <label>Payment Method
+          <select name="payment_method" required>
+            <option value="">Select payment method</option>
+            <option value="Cash">Cash</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Mobile Money">Mobile Money</option>
+            <option value="Cheque">Cheque</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
+
+        <label>Reference Number
+          <input name="reference_number"
+            placeholder="Transaction / receipt number">
+        </label>
+
+        <label>Notes
+          <textarea name="notes" rows="3"
+            placeholder="Optional payment notes"></textarea>
+        </label>
+
+        <div class="modalactions">
+          <button type="button" class="outline"
+            data-lxp-action="close">Cancel</button>
+          <button type="submit">Save Payment</button>
+        </div>
+      </form>
+    `);
+
+  } catch (error) {
+    console.error('LEONIX PAYMENT FORM ERROR:', error);
+    toast(error.message || errorText(error));
+  }
+}
+
+/* END LEONIX CUSTOMER PAYMENT FORM */
 
 
   
