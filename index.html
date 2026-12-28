@@ -5674,6 +5674,11 @@ if (action.dataset.lxpAction === 'payment-new') {
   return;
 }
 
+if (action.dataset.lxpAction === 'document-new') {
+  lxpDocumentForm();
+  return;
+}
+
 if (action.dataset.lxpAction === 'add-item') {
   $('#lxp-items-container')?.insertAdjacentHTML(
     'beforeend',
@@ -6867,11 +6872,43 @@ async function lxpViewProject(id) {
       </div>
 
       <div class="lxp-tab-content" data-lxp-panel="documents" hidden>
-        <div class="lxp-section">
-          <h3>Project Documents</h3>
-          <p class="muted">Document management will be added here.</p>
-        </div>
+
+  <div class="lxp-section">
+
+    <div style="
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:15px;
+      flex-wrap:wrap;
+      margin-bottom:20px;
+    ">
+      <div>
+        <h3>Project Documents</h3>
+        <p class="muted">
+          Manage and store all official documents for this project.
+        </p>
       </div>
+
+      <button type="button"
+        data-lxp-action="document-new">
+        + Upload Document
+      </button>
+    </div>
+
+    <div id="lxp-documents-list">
+
+      <div class="empty">
+        <div>▤</div>
+        <h3>No documents loaded</h3>
+        <p>Project documents will appear here.</p>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
 
       <div class="lxp-tab-content" data-lxp-panel="activity" hidden>
         <div class="lxp-section">
@@ -6916,6 +6953,221 @@ document.addEventListener('click', event => {
     panel.hidden = panel.dataset.lxpPanel !== selected;
   });
 });
+
+/* ==========================================
+   LEONIX PROJECT DOCUMENTS — LOAD & DISPLAY
+========================================== */
+
+async function lxpLoadDocuments() {
+  const projectId = lxpSelectedProjectId;
+  const client = sb;
+  const actor = me?.id;
+  const container = $('#lxp-documents-list');
+
+  if (!container || !projectId || !client || !lxpAllowed()) return;
+
+  container.innerHTML = `
+    <p class="muted">Loading project documents...</p>
+  `;
+
+  try {
+    const { data: documents, error } = await client
+      .from('hub_leonix_project_documents')
+      .select('*')
+      .eq('project_id', projectId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    if (
+      client !== sb ||
+      actor !== me?.id ||
+      projectId !== lxpSelectedProjectId ||
+      !lxpAllowed()
+    ) return;
+
+    if (!documents || documents.length === 0) {
+      container.innerHTML = `
+        <div class="empty">
+          <div>▤</div>
+          <h3>No documents uploaded yet</h3>
+          <p>Upload official documents for this project.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const documentTypes = {
+      supplier_invoice: 'Supplier Invoice',
+      supplier_contract: 'Supplier Contract',
+      customer_contract: 'Customer Contract',
+      signed_delivery_note: 'Signed Delivery Note'
+    };
+
+    container.innerHTML = `
+      <div class="tablewrap">
+        <table style="min-width:750px">
+          <thead>
+            <tr>
+              <th>DOCUMENT NAME</th>
+              <th>DOCUMENT TYPE</th>
+              <th>FILE NAME</th>
+              <th>UPLOAD DATE</th>
+              <th>FILE SIZE</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            ${documents.map(doc => `
+              <tr>
+                <td>
+                  <strong>${esc(doc.document_name)}</strong>
+                </td>
+
+                <td>
+                  ${esc(documentTypes[doc.document_type] || doc.document_type)}
+                </td>
+
+                <td>${esc(doc.original_file_name)}</td>
+
+                <td>
+                  ${doc.created_at
+                    ? new Date(doc.created_at).toLocaleDateString('en-GB')
+                    : '—'}
+                </td>
+
+                <td>
+                  ${doc.file_size
+                    ? (Number(doc.file_size) / 1024 / 1024).toFixed(2) + ' MB'
+                    : '—'}
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+  } catch (error) {
+    console.error('LEONIX DOCUMENT LOAD ERROR:', error);
+
+    container.innerHTML = `
+      <div class="alert">
+        ${esc(errorText(error))}
+      </div>
+    `;
+  }
+}
+
+
+/* ==========================================
+   LEONIX PROJECT DOCUMENTS — UPLOAD FORM
+========================================== */
+
+function lxpDocumentForm() {
+
+  if (!lxpCanOperate() || !lxpSelectedProjectId) {
+    toast('Huna ruhusa ya kupakia document.');
+    return;
+  }
+
+  dialog(`
+    <div class="modalhead">
+      <div>
+        <span class="eyebrow">LEONIX PROJECT MANAGEMENT</span>
+        <h2>Upload Project Document</h2>
+        <p class="muted">
+          Upload an official document for this project.
+        </p>
+      </div>
+
+      <button class="iconbtn"
+        type="button"
+        data-lxp-action="close">✕</button>
+    </div>
+
+    <form id="lxp-document-form">
+
+      <label>Document Name
+        <input
+          name="document_name"
+          maxlength="180"
+          placeholder="e.g. Toyota Spare Parts Supplier Invoice"
+          required>
+      </label>
+
+      <label style="margin-top:16px">Document Type
+        <select name="document_type" required>
+          <option value="">Select document type</option>
+
+          <option value="supplier_invoice">
+            Supplier Invoice
+          </option>
+
+          <option value="supplier_contract">
+            Contract — Supplier Contract
+          </option>
+
+          <option value="customer_contract">
+            Contract — Customer Contract
+          </option>
+
+          <option value="signed_delivery_note">
+            Signed Delivery Note
+          </option>
+        </select>
+      </label>
+
+      <label style="margin-top:16px">Select File
+        <input
+          type="file"
+          name="document_file"
+          accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+          required>
+      </label>
+
+      <p class="muted">
+        Accepted formats: PDF, JPG, PNG, DOC and DOCX.
+        Maximum file size: 10 MB.
+      </p>
+
+      <label style="margin-top:16px">Notes
+        <textarea
+          name="notes"
+          rows="3"
+          maxlength="2000"
+          placeholder="Optional document notes..."></textarea>
+      </label>
+
+      <div class="modalactions">
+
+        <button
+          type="button"
+          class="outline"
+          data-lxp-action="close">
+          Cancel
+        </button>
+
+        <button type="submit">
+          Upload Document
+        </button>
+
+      </div>
+
+    </form>
+  `);
+}
+
+/* END LEONIX DOCUMENT UPLOAD FORM */
+/* Load documents when Documents tab is opened. */
+document.addEventListener('click', event => {
+  const tab = event.target.closest('[data-lxp-tab="documents"]');
+  if (!tab) return;
+
+  lxpLoadDocuments();
+});
+
+/* END LEONIX PROJECT DOCUMENTS — LOAD */
 
 document.addEventListener('click', async event => {
   const row = event.target.closest('[data-lxp-project]');
