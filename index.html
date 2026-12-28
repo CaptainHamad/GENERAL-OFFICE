@@ -7948,6 +7948,167 @@ async function lxpPaymentForm(invoiceId) {
 /* END LEONIX CUSTOMER PAYMENT FORM */
 
 
+/* ==========================================
+   LEONIX — SAVE CUSTOMER PAYMENT
+========================================== */
+
+document.addEventListener('submit', async event => {
+  const form = event.target;
+
+  if (form.id !== 'lxp-payment-form') return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  if (busy) return;
+
+  if (!sb || !lxpCanOperate() || !lxpSelectedProjectId) {
+    toast('Huna ruhusa ya kurekodi malipo.');
+    return;
+  }
+
+  if (!form.reportValidity()) return;
+
+  const values = Object.fromEntries(new FormData(form));
+
+  const amount = Number(values.amount);
+  const invoiceId = form.dataset.invoiceId;
+  const projectId = lxpSelectedProjectId;
+  const client = sb;
+  const actor = me.id;
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    toast('Kiasi cha malipo si sahihi.');
+    return;
+  }
+
+  busy = true;
+
+  const controls = form.querySelectorAll(
+    'button, input, select, textarea'
+  );
+
+  controls.forEach(control => control.disabled = true);
+
+  try {
+    // Hakiki invoice na salio lake upya kabla ya kuhifadhi.
+    const [
+      { data: invoice, error: invoiceError },
+      { data: existingPayments, error: paymentsError }
+    ] = await Promise.all([
+      client.from('hub_leonix_project_invoices')
+        .select('id, total_amount')
+        .eq('id', invoiceId)
+        .eq('project_id', projectId)
+        .single(),
+
+      client.from('hub_leonix_project_payments')
+        .select('amount')
+        .eq('invoice_id', invoiceId)
+        .eq('payment_type', 'customer_receipt')
+    ]);
+
+    if (invoiceError) throw invoiceError;
+    if (paymentsError) throw paymentsError;
+
+    const alreadyPaid = (existingPayments || []).reduce(
+      (sum, payment) => sum + Number(payment.amount || 0),
+      0
+    );
+
+    const total = Number(invoice.total_amount || 0);
+    const balance = total - alreadyPaid;
+
+    if (amount > balance + 0.001) {
+      throw new Error(
+        'Malipo yanazidi salio la invoice. Salio la sasa ni ' +
+        balance.toLocaleString('en-TZ')
+      );
+    }
+
+    const paymentPayload = {
+      project_id: projectId,
+      payment_type: 'customer_receipt',
+      invoice_id: invoiceId,
+      purchase_id: null,
+      expense_id: null,
+      amount,
+      payment_date: values.payment_date,
+      payment_method: values.payment_method,
+      reference_number: (values.reference_number || '').trim(),
+      notes: (values.notes || '').trim(),
+      created_by: actor
+    };
+
+    const { error: saveError } = await client
+      .from('hub_leonix_project_payments')
+      .insert(paymentPayload);
+
+    if (saveError) throw saveError;
+
+    if (
+      client !== sb ||
+      actor !== me?.id ||
+      !lxpCanOperate()
+    ) return;
+
+    // Hesabu malipo mapya na sasisha invoice status.
+    const { data: updatedPayments, error: updatedPaymentsError } =
+      await client.from('hub_leonix_project_payments')
+        .select('amount')
+        .eq('invoice_id', invoiceId)
+        .eq('payment_type', 'customer_receipt');
+
+    if (updatedPaymentsError) {
+      console.error('PAYMENT TOTAL REFRESH ERROR:', updatedPaymentsError);
+    } else {
+      const newPaid = (updatedPayments || []).reduce(
+        (sum, payment) => sum + Number(payment.amount || 0),
+        0
+      );
+
+      const newStatus = newPaid >= total - 0.001
+        ? 'paid'
+        : 'partially_paid';
+
+      const { error: statusError } = await client
+        .from('hub_leonix_project_invoices')
+        .update({ status: newStatus })
+        .eq('id', invoiceId)
+        .eq('project_id', projectId);
+
+      if (statusError) {
+        console.error('INVOICE STATUS UPDATE ERROR:', statusError);
+        toast('Payment imehifadhiwa, lakini invoice status haijasasishwa.');
+      }
+    }
+
+    busy = false;
+    closeDialog();
+
+    toast('Customer payment imehifadhiwa kikamilifu.');
+
+    await lxpViewProject(projectId);
+
+  } catch (error) {
+    console.error('LEONIX PAYMENT SAVE ERROR:', error);
+
+    toast(
+      error.message ||
+      error.details ||
+      error.hint ||
+      errorText(error)
+    );
+
+  } finally {
+    busy = false;
+    controls.forEach(control => control.disabled = false);
+  }
+}, true);
+
+/* END LEONIX — SAVE CUSTOMER PAYMENT */
+
+
   
   const initial=config();connect(SUPABASE_URL||initial.url,SUPABASE_ANON_KEY||initial.key);
 </script></body></html>
