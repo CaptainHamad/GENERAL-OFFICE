@@ -3007,6 +3007,15 @@ function mfPrintGrowthReport() {
           prospects wapya, si makadirio ya matokeo yajayo.
         </div>
       </main>
+      <script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(() => console.log('MATTEX GROUP PWA ready'))
+      .catch(error => console.error('PWA registration failed:', error));
+  });
+}
+</script>
     </body>
     </html>
   `);
