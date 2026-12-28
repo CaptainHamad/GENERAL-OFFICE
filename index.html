@@ -7284,9 +7284,8 @@ async function lxpInvoicePdf(invoiceId) {
         .single(),
 
       client.from('hub_leonix_project_invoice_items')
-        .select('*')
-        .eq('invoice_id', invoiceId)
-        .order('created_at', { ascending: true })
+  .select('*')
+  .eq('invoice_id', invoiceId)
     ]);
 
     if (invoiceResult.error) throw invoiceResult.error;
