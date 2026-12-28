@@ -6958,6 +6958,7 @@ document.addEventListener('click', event => {
    LEONIX PROJECT DOCUMENTS — LOAD & DISPLAY
 ========================================== */
 
+
 async function lxpLoadDocuments() {
   const projectId = lxpSelectedProjectId;
   const client = sb;
@@ -6966,9 +6967,7 @@ async function lxpLoadDocuments() {
 
   if (!container || !projectId || !client || !lxpAllowed()) return;
 
-  container.innerHTML = `
-    <p class="muted">Loading project documents...</p>
-  `;
+  container.innerHTML = '<p class="muted">Loading documents...</p>';
 
   try {
     const { data: documents, error } = await client
@@ -6979,21 +6978,16 @@ async function lxpLoadDocuments() {
 
     if (error) throw error;
 
-    if (
-      client !== sb ||
-      actor !== me?.id ||
-      projectId !== lxpSelectedProjectId ||
-      !lxpAllowed()
-    ) return;
+    if (client !== sb || actor !== me?.id ||
+        projectId !== lxpSelectedProjectId || !lxpAllowed()) return;
 
-    if (!documents || documents.length === 0) {
+    if (!documents?.length) {
       container.innerHTML = `
         <div class="empty">
           <div>▤</div>
           <h3>No documents uploaded yet</h3>
           <p>Upload official documents for this project.</p>
-        </div>
-      `;
+        </div>`;
       return;
     }
 
@@ -7006,7 +7000,7 @@ async function lxpLoadDocuments() {
 
     container.innerHTML = `
       <div class="tablewrap">
-        <table style="min-width:750px">
+        <table style="min-width:850px">
           <thead>
             <tr>
               <th>DOCUMENT NAME</th>
@@ -7014,51 +7008,35 @@ async function lxpLoadDocuments() {
               <th>FILE NAME</th>
               <th>UPLOAD DATE</th>
               <th>FILE SIZE</th>
+              <th>ACTIONS</th>
             </tr>
           </thead>
-
           <tbody>
             ${documents.map(doc => `
               <tr>
-                <td>
-                  <strong>${esc(doc.document_name)}</strong>
-                </td>
-
-                <td>
-                  ${esc(documentTypes[doc.document_type] || doc.document_type)}
-                </td>
-
+                <td><strong>${esc(doc.document_name)}</strong></td>
+                <td>${esc(documentTypes[doc.document_type] || doc.document_type)}</td>
                 <td>${esc(doc.original_file_name)}</td>
-
+                <td>${doc.created_at ? new Date(doc.created_at).toLocaleDateString('en-GB') : '—'}</td>
+                <td>${doc.file_size ? (Number(doc.file_size) / 1024 / 1024).toFixed(2) + ' MB' : '—'}</td>
                 <td>
-                  ${doc.created_at
-                    ? new Date(doc.created_at).toLocaleDateString('en-GB')
-                    : '—'}
-                </td>
-
-                <td>
-                  ${doc.file_size
-                    ? (Number(doc.file_size) / 1024 / 1024).toFixed(2) + ' MB'
-                    : '—'}
+                  <button class="soft"
+                    data-lxp-doc-action="view"
+                    data-doc-id="${esc(doc.id)}">View</button>
+                  <button class="outline"
+                    data-lxp-doc-action="download"
+                    data-doc-id="${esc(doc.id)}">Download</button>
                 </td>
               </tr>
             `).join('')}
           </tbody>
         </table>
-      </div>
-    `;
-
+      </div>`;
   } catch (error) {
     console.error('LEONIX DOCUMENT LOAD ERROR:', error);
-
-    container.innerHTML = `
-      <div class="alert">
-        ${esc(errorText(error))}
-      </div>
-    `;
+    container.innerHTML = `<div class="alert">${esc(errorText(error))}</div>`;
   }
 }
-
 
 /* ==========================================
    LEONIX PROJECT DOCUMENTS — UPLOAD FORM
@@ -7333,6 +7311,96 @@ document.addEventListener('submit', async event => {
 }, true);
 
 /* END LEONIX DOCUMENT STORAGE SAVE */
+
+/* ==========================================
+   LEONIX DOCUMENTS — VIEW & DOWNLOAD
+========================================== */
+
+document.addEventListener('click', async event => {
+
+  const button = event.target.closest('[data-lxp-doc-action]');
+
+  if (!button) return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  const action = button.dataset.lxpDocAction;
+  const documentId = button.dataset.docId;
+
+  if (!['view', 'download'].includes(action)) return;
+
+  if (!sb || !me?.active || !lxpAllowed() || !lxpSelectedProjectId) {
+    toast('Huna ruhusa ya kuona document.');
+    return;
+  }
+
+  const client = sb;
+  const actor = me.id;
+  const projectId = lxpSelectedProjectId;
+
+  // Fungua tab mapema ili kuzuia popup blocker.
+  const newTab = window.open('about:blank', '_blank');
+
+  if (!newTab) {
+    toast('Ruhusu pop-ups kwenye browser kisha jaribu tena.');
+    return;
+  }
+
+  newTab.document.write('Loading document...');
+
+  button.disabled = true;
+
+  try {
+
+    const { data: doc, error } = await client
+      .from('hub_leonix_project_documents')
+      .select('id, project_id, storage_path, original_file_name')
+      .eq('id', documentId)
+      .eq('project_id', projectId)
+      .single();
+
+    if (error) throw error;
+
+    if (
+      client !== sb ||
+      actor !== me?.id ||
+      projectId !== lxpSelectedProjectId ||
+      !lxpAllowed()
+    ) {
+      throw new Error('Session au project imebadilika.');
+    }
+
+    const options = action === 'download'
+      ? { download: doc.original_file_name }
+      : {};
+
+    const { data, error: urlError } = await client
+      .storage
+      .from('leonix-project-documents')
+      .createSignedUrl(doc.storage_path, 300, options);
+
+    if (urlError) throw urlError;
+
+    newTab.location.replace(data.signedUrl);
+
+  } catch (error) {
+
+    console.error('LEONIX DOCUMENT VIEW ERROR:', error);
+
+    newTab.close();
+
+    toast(errorText(error));
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+
+}, true);
+
+/* END LEONIX DOCUMENT VIEW & DOWNLOAD */
 
   
 /* Load documents when Documents tab is opened. */
