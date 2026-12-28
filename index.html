@@ -3007,15 +3007,7 @@ function mfPrintGrowthReport() {
           prospects wapya, si makadirio ya matokeo yajayo.
         </div>
       </main>
-      <script>
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
-      .then(() => console.log('MATTEX GROUP PWA ready'))
-      .catch(error => console.error('PWA registration failed:', error));
-  });
-}
-</script>
+      
     </body>
     </html>
   `);
@@ -9125,4 +9117,20 @@ document.addEventListener('submit', async event => {
 
   
   const initial=config();connect(SUPABASE_URL||initial.url,SUPABASE_ANON_KEY||initial.key);
-</script></body></html>
+</script>
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(() => console.log('MATTEX GROUP PWA ready'))
+      .catch(error => console.error('PWA registration failed:', error));
+  });
+}
+</script>
+
+</body>
+</html>
+  
+  </body></html>
