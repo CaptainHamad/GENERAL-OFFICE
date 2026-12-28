@@ -5196,42 +5196,43 @@ async function lxReportFetch() {
   lxReportError = '';
 
   try {
-    const [
-      projects,
-      payments,
-      expenses,
-      purchases,
-      invoices,
-      deliveries
-    ] = await Promise.all([
-      sb.from('hub_leonix_projects')
-        .select('*')
-        .order('created_at', { ascending: false }),
+   const [
+  projects,
+  payments,
+  expenses,
+  purchases,
+  invoices,
+  deliveries,
+  tenders
+] = await Promise.all([
+  sb.from('hub_leonix_projects')
+    .select('*')
+    .order('created_at', { ascending: false }),
 
-      sb.from('hub_leonix_project_payments')
-        .select('*')
-        .order('payment_date', { ascending: false }),
+  sb.from('hub_leonix_project_payments')
+    .select('*')
+    .order('payment_date', { ascending: false }),
 
-      sb.from('hub_leonix_project_expenses')
-        .select('*')
-        .order('expense_date', { ascending: false }),
+  sb.from('hub_leonix_project_expenses')
+    .select('*')
+    .order('expense_date', { ascending: false }),
 
-      sb.from('hub_leonix_project_purchases')
-        .select('*')
-        .order('purchase_date', { ascending: false }),
+  sb.from('hub_leonix_project_purchases')
+    .select('*')
+    .order('purchase_date', { ascending: false }),
 
-      sb.from('hub_leonix_project_invoices')
-        .select('*')
-        .order('invoice_date', { ascending: false }),
+  sb.from('hub_leonix_project_invoices')
+    .select('*')
+    .order('invoice_date', { ascending: false }),
 
-      sb.from('hub_leonix_project_deliveries')
-        .select('*')
-        .order('delivery_date', { ascending: false })
+  sb.from('hub_leonix_project_deliveries')
+    .select('*')
+    .order('delivery_date', { ascending: false }),
 
-      sb.from('hub_leonix_tenders')
-  .select('*')
-  .order('created_at', { ascending: false })
-    ]);
+  sb.from('hub_leonix_tenders')
+    .select('*')
+    .order('created_at', { ascending: false })
+]);
 
     const results = [
       projects,
